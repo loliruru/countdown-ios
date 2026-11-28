@@ -20,6 +20,7 @@
 2026-11-28 已实现四个原生 Tab、倒计时详情和表盘、模型和仓储、图片导入、项目与全局主题、共享 Xcode scheme、AppIcon 及 GitHub Actions。
 
 - 宿主为 Windows，本地用 WSL 上的 Swift 6.2.3 执行了 21 个 Foundation XCTest，全部通过。Swift 全文件语法解析通过。Xcode 工程 OpenStep 格式与文件引用、共享 scheme、图标尺寸和格式、隐私清单、工作流 YAML、各 Bash 步骤和模拟器选择逻辑已作本地校验。
-- 农历回归覆盖上海时区 2025 年闰月、384 天的农历年度及 2026／2027 边界。WSL Foundation 原始 2027 边界与香港天文台及 Android 校正后的日期一致。应用保留已验证的校正数据，等待 Darwin XCTest 验证。
-- 原生编译、SwiftData／媒体 XCTest、XCUITest、CI 归档和真机视觉性能需要 macOS Runner 或 Xcode，执行情况单独记录。工作流产物包括无签名设备归档及模拟器应用。
-- 用户已授权将当前 iOS 项目提交并推送到公开仓库 loliruru/countdown-ios，以及运行并跟进 GitHub Actions。工作分支为 ios/native-port。远程仓库接入时没有提交。App Store 发布与签名另行授权。
+- 农历回归覆盖上海时区 2025 年闰月、384 天的农历年度及 2026／2027 边界。WSL Foundation 原始 2027 边界与香港天文台及 Android 校正后的日期一致。应用保留已验证的校正数据，iOS 26.5 XCTest 也已验证预期边界。
+- Xcode 26.6 在 iOS 26.5 iPhone Air 模拟器通过 30 项测试，包括 21 项时间测试、6 项仓储与媒体测试、3 项界面测试。构建与未签名设备归档成功。验证源码提交 b2c9dac，运行 46129229981。[运行记录](https://github.com/loliruru/countdown-ios/actions/runs/46129229981) · [构建产物](https://github.com/loliruru/countdown-ios/actions/runs/46129229981/artifacts/15257283133) · [日志与 XCTest 结果](https://github.com/loliruru/countdown-ios/actions/runs/46129229981/artifacts/15256819841)
+- 真机签名、安装、锁屏及视觉性能仍需在实体 iPhone 验证。XCUITest 验证了冷启动恢复，媒体集成测试验证了照片独立于系统选取后的临时文件。
+- 用户已授权向公开仓库 loliruru/countdown-ios 提交、推送和运行 CI。工作分支 ios/native-port 是远程默认分支。App Store 发布与签名另行授权。

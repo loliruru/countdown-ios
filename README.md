@@ -58,4 +58,4 @@ GitHub Actions 在 macOS Runner 的 iOS 26 模拟器执行时间核心、集成�
 
 - WSL 的 Swift 6.2.3 通过 21 个时间与表盘 XCTest，包括原 Android 的月末、闰年、时区、DST、跨午夜和农历样例。
 - 本地通过 Swift 全文件语法解析、Xcode 工程引用及资源结构检查。
-- GitHub Actions 结果、真机交互和性能验证会单独记录。项目状态见 [AGNETS.md](AGNETS.md)。
+- GitHub Actions 已使用 Xcode 26.6 在 iOS 26.5 iPhone Air 模拟器通过全部 30 项 XCTest，并生成未签名的设备归档。实体 iPhone 的签名安装、锁屏和性能仍待验证。[成功运行与构建产物](https://github.com/loliruru/countdown-ios/actions/runs/46129229981) · [交接状态](AGNETS.md)

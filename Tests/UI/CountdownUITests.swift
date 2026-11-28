@@ -100,8 +100,12 @@ final class CountdownUITests: XCTestCase {
         XCTAssertEqual(day.value as? String, "1")
         day.tap()
         let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: day)
-        XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 5), .completed)
+        _ = XCTWaiter.wait(for: [disabled], timeout: 5)
+        XCTAssertEqual(day.value as? String, "0", app.debugDescription)
         XCTAssertTrue(app.switches["lens-visibility-week"].exists)
+        app.buttons["close-lens-manager"].tap()
+        XCTAssertTrue(app.staticTexts["本周"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["本日"].exists)
     }
 
     @MainActor

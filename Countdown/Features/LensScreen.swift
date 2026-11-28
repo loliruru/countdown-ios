@@ -310,12 +310,18 @@ private struct LensManager: View {
             List {
                 ForEach(model.state.rows) { lens in
                     HStack(spacing: 9) {
+                        lensTitle(lens)
                         if !orderMode.isEditing {
+                            Spacer(minLength: 4)
                             Toggle(isOn: Binding(get: { lens.isVisible }, set: { value in
                                 Task { await model.show(lens, visible: value) }
                             })) {
-                                lensTitle(lens)
+                                Text("显示\(lens.title)")
                             }
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                            .fixedSize()
+                            .accessibilityLabel("显示\(lens.title)")
                             .accessibilityIdentifier("lens-visibility-\(lens.kind.rawValue)")
                             Menu("操作", systemImage: "ellipsis.circle") {
                                 Button("编辑", systemImage: "pencil") { editing = LensEditRequest(lens: lens, replacing: true) }
@@ -324,8 +330,6 @@ private struct LensManager: View {
                                 }
                             }
                             .frame(width: 44, height: 44)
-                        } else {
-                            lensTitle(lens)
                         }
                     }
                 }
@@ -342,7 +346,9 @@ private struct LensManager: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { EditButton().environment(\.editMode, $orderMode) }
-                ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }.accessibilityIdentifier("close-lens-manager")
+                }
             }
         }
         .tint(palette.accent)
@@ -363,7 +369,9 @@ private struct LensManager: View {
             EventBadge(icon: lens.icon, vault: model.services.photos, tint: palette.accent, size: 40)
             VStack(alignment: .leading, spacing: 3) {
                 Text(lens.title).font(.body.weight(.medium))
-                Text(TimeText.lensKind(lens.kind)).font(.caption).foregroundStyle(.secondary)
+                if lens.title != TimeText.lensKind(lens.kind) {
+                    Text(TimeText.lensKind(lens.kind)).font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }

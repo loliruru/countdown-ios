@@ -1,0 +1,8 @@
+.build/
+build/
+DerivedData/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+Thumbs.db

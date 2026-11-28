@@ -1,0 +1,128 @@
+import XCTest
+
+final class CountdownUITests: XCTestCase {
+    @MainActor
+    func testCountdownCreateEditOpenDialRelaunchAndDelete() {
+        let app = launch()
+        let home = app.tabBars.buttons["倒计时"]
+        XCTAssertTrue(home.waitForExistence(timeout: 10))
+        home.tap()
+        createEvent("Trip Countdown", kind: "倒计时", in: app)
+        openEvent("Trip Countdown", in: app)
+        XCTAssertTrue(app.buttons["edit-event"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["countdown-dial"].firstMatch.exists
+                      || app.descendants(matching: .any)["timer-numbers"].firstMatch.exists)
+        app.buttons["edit-event"].tap()
+        let input = app.textFields["event-name"]
+        XCTAssertTrue(input.waitForExistence(timeout: 4))
+        input.tap()
+        let oldName = input.value as? String ?? ""
+        input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: oldName.count))
+        input.typeText("Flight Countdown")
+        app.buttons["save-event"].tap()
+        XCTAssertTrue(app.navigationBars["Flight Countdown"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["倒计时"].waitForExistence(timeout: 10))
+        if !app.buttons["edit-event"].exists {
+            app.tabBars.buttons["倒计时"].tap()
+            openEvent("Flight Countdown", in: app)
+        }
+        XCTAssertTrue(app.navigationBars["Flight Countdown"].waitForExistence(timeout: 5))
+        app.buttons["event-detail-menu"].tap()
+        let menuItem = app.buttons["delete-event"].firstMatch
+        (menuItem.exists ? menuItem : app.buttons["删除"].firstMatch).tap()
+        let destructive = app.buttons["confirm-event-delete"].firstMatch
+        if destructive.waitForExistence(timeout: 3) {
+            destructive.tap()
+        } else {
+            app.buttons["删除"].firstMatch.tap()
+        }
+        XCTAssertTrue(app.buttons["新增倒计时"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testFourTabsCreateCountUpAndLensAndChangeCalculatorMode() {
+        let app = launch()
+        XCTAssertTrue(app.tabBars.buttons["正数时"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["正数时"].tap()
+        createEvent("Reading Since", kind: "正数时", in: app)
+        XCTAssertTrue(app.staticTexts["Reading Since"].firstMatch.waitForExistence(timeout: 4))
+        app.tabBars.buttons["时间透镜"].tap()
+        let add = app.buttons["add-lens"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let name = app.textFields["lens-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 4))
+        name.tap()
+        name.typeText("Project Window")
+        app.buttons["save-lens"].tap()
+        XCTAssertTrue(app.staticTexts["Project Window"].firstMatch.waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["时间计算器"].tap()
+        let future = app.buttons["未来推算"].firstMatch
+        XCTAssertTrue(future.waitForExistence(timeout: 5))
+        future.tap()
+        XCTAssertTrue(app.staticTexts["推算后的未来时间"].waitForExistence(timeout: 4))
+        let days = app.textFields["calculator-days"]
+        if !days.isHittable { app.swipeUp() }
+        XCTAssertTrue(days.waitForExistence(timeout: 4))
+        days.tap()
+        days.typeText("10")
+        XCTAssertTrue(app.staticTexts["调整幅度"].exists)
+    }
+
+    @MainActor
+    func testAppearanceControlsAndManagementEntryAreReachable() {
+        let app = launch()
+        let settings = app.buttons["open-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        settings.tap()
+        let dark = app.buttons["appearance-dark"]
+        XCTAssertTrue(dark.waitForExistence(timeout: 5))
+        dark.tap()
+        XCTAssertTrue(app.switches["appearance-auto-color"].exists)
+        app.buttons["appearance-light"].tap()
+        app.buttons["appearance-system"].tap()
+        app.buttons["完成"].firstMatch.tap()
+        app.tabBars.buttons["时间透镜"].tap()
+        app.buttons["manage-lenses"].tap()
+        XCTAssertTrue(app.switches["lens-visibility-day"].waitForExistence(timeout: 5))
+        app.switches["lens-visibility-day"].tap()
+        XCTAssertTrue(app.switches["lens-visibility-week"].exists)
+    }
+
+    @MainActor
+    private func launch() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["COUNTDOWN_UI_TEST_ID"] = UUID().uuidString
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func createEvent(_ title: String, kind: String, in app: XCUIApplication) {
+        let button = app.buttons["新增\(kind)"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 6))
+        button.tap()
+        let input = app.textFields["event-name"]
+        XCTAssertTrue(input.waitForExistence(timeout: 4))
+        input.tap()
+        input.typeText(title)
+        app.buttons["save-event"].tap()
+        XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 5)
+                      || app.buttons["selected-event"].firstMatch.waitForExistence(timeout: 4))
+    }
+
+    @MainActor
+    private func openEvent(_ title: String, in app: XCUIApplication) {
+        let focus = app.buttons["selected-event"].firstMatch
+        if focus.waitForExistence(timeout: 4) {
+            focus.tap()
+        } else {
+            app.staticTexts[title].firstMatch.tap()
+        }
+    }
+}

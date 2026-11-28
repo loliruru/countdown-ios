@@ -1,0 +1,559 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		CD2600000000000000000008 /* CountdownApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000007 /* CountdownApp.swift */; };
+		CD260000000000000000000B /* CountdownStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000000A /* CountdownStore.swift */; };
+		CD260000000000000000000E /* ImageVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000000D /* ImageVault.swift */; };
+		CD2600000000000000000010 /* Records.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000000F /* Records.swift */; };
+		CD2600000000000000000012 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000011 /* Design.swift */; };
+		CD2600000000000000000015 /* FoundationLunarCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000014 /* FoundationLunarCalendar.swift */; };
+		CD2600000000000000000018 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000017 /* Models.swift */; };
+		CD260000000000000000001A /* TimeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000019 /* TimeEngine.swift */; };
+		CD260000000000000000001C /* CalculatorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000001B /* CalculatorScreen.swift */; };
+		CD260000000000000000001F /* Editors.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000001E /* Editors.swift */; };
+		CD2600000000000000000021 /* EventScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000020 /* EventScreen.swift */; };
+		CD2600000000000000000023 /* LensScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000022 /* LensScreen.swift */; };
+		CD2600000000000000000025 /* TimeText.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000024 /* TimeText.swift */; };
+		CD2600000000000000000027 /* ViewModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000026 /* ViewModels.swift */; };
+		CD2600000000000000000029 /* TimeEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000028 /* TimeEngineTests.swift */; };
+		CD260000000000000000002D /* RepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000002C /* RepositoryTests.swift */; };
+		CD2600000000000000000030 /* CountdownUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000002F /* CountdownUITests.swift */; };
+		CD2600000000000000000033 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000032 /* Assets.xcassets */; };
+		CD2600000000000000000035 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000034 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CD2600000000000000000047 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CD2600000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CD2600000000000000000004;
+			remoteInfo = Countdown;
+		};
+		CD2600000000000000000050 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CD2600000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CD2600000000000000000004;
+			remoteInfo = Countdown;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		CD2600000000000000000007 /* CountdownApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CountdownApp.swift"; sourceTree = "<group>"; };
+		CD260000000000000000000A /* CountdownStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CountdownStore.swift"; sourceTree = "<group>"; };
+		CD260000000000000000000D /* ImageVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImageVault.swift"; sourceTree = "<group>"; };
+		CD260000000000000000000F /* Records.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Records.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000011 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Design.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000014 /* FoundationLunarCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FoundationLunarCalendar.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000017 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000019 /* TimeEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TimeEngine.swift"; sourceTree = "<group>"; };
+		CD260000000000000000001B /* CalculatorScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CalculatorScreen.swift"; sourceTree = "<group>"; };
+		CD260000000000000000001E /* Editors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Editors.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000020 /* EventScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EventScreen.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000022 /* LensScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LensScreen.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000024 /* TimeText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TimeText.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000026 /* ViewModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ViewModels.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000028 /* TimeEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TimeEngineTests.swift"; sourceTree = "<group>"; };
+		CD260000000000000000002C /* RepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RepositoryTests.swift"; sourceTree = "<group>"; };
+		CD260000000000000000002F /* CountdownUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CountdownUITests.swift"; sourceTree = "<group>"; };
+		CD2600000000000000000032 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		CD2600000000000000000034 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		CD2600000000000000000039 /* Countdown.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Countdown.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD2600000000000000000040 /* CountdownTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CountdownTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD2600000000000000000049 /* CountdownUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CountdownUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CD260000000000000000003B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD2600000000000000000042 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD260000000000000000004B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		CD2600000000000000000009 /* Countdown */ = {
+			isa = PBXGroup;
+			children = (
+				CD260000000000000000000C /* Data */,
+				CD2600000000000000000013 /* Design */,
+				CD2600000000000000000016 /* Domain */,
+				CD260000000000000000001D /* Features */,
+				CD2600000000000000000007 /* CountdownApp.swift */,
+				CD2600000000000000000032 /* Assets.xcassets */,
+				CD2600000000000000000034 /* PrivacyInfo.xcprivacy */,
+			);
+			path = "Countdown";
+			sourceTree = "<group>";
+		};
+		CD260000000000000000000C /* Data */ = {
+			isa = PBXGroup;
+			children = (
+				CD260000000000000000000A /* CountdownStore.swift */,
+				CD260000000000000000000D /* ImageVault.swift */,
+				CD260000000000000000000F /* Records.swift */,
+			);
+			path = "Data";
+			sourceTree = "<group>";
+		};
+		CD2600000000000000000013 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				CD2600000000000000000011 /* Design.swift */,
+			);
+			path = "Design";
+			sourceTree = "<group>";
+		};
+		CD2600000000000000000016 /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				CD2600000000000000000014 /* FoundationLunarCalendar.swift */,
+				CD2600000000000000000017 /* Models.swift */,
+				CD2600000000000000000019 /* TimeEngine.swift */,
+			);
+			path = "Domain";
+			sourceTree = "<group>";
+		};
+		CD260000000000000000001D /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				CD260000000000000000001B /* CalculatorScreen.swift */,
+				CD260000000000000000001E /* Editors.swift */,
+				CD2600000000000000000020 /* EventScreen.swift */,
+				CD2600000000000000000022 /* LensScreen.swift */,
+				CD2600000000000000000024 /* TimeText.swift */,
+				CD2600000000000000000026 /* ViewModels.swift */,
+			);
+			path = "Features";
+			sourceTree = "<group>";
+		};
+		CD260000000000000000002A /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				CD2600000000000000000028 /* TimeEngineTests.swift */,
+			);
+			path = "Domain";
+			sourceTree = "<group>";
+		};
+		CD260000000000000000002B /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				CD260000000000000000002A /* Domain */,
+				CD260000000000000000002E /* Integration */,
+				CD2600000000000000000031 /* UI */,
+			);
+			path = "Tests";
+			sourceTree = "<group>";
+		};
+		CD260000000000000000002E /* Integration */ = {
+			isa = PBXGroup;
+			children = (
+				CD260000000000000000002C /* RepositoryTests.swift */,
+			);
+			path = "Integration";
+			sourceTree = "<group>";
+		};
+		CD2600000000000000000031 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				CD260000000000000000002F /* CountdownUITests.swift */,
+			);
+			path = "UI";
+			sourceTree = "<group>";
+		};
+		CD2600000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				CD2600000000000000000009 /* Countdown */,
+				CD260000000000000000002B /* Tests */,
+				CD2600000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CD2600000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				CD2600000000000000000039 /* Countdown.app */,
+				CD2600000000000000000040 /* CountdownTests.xctest */,
+				CD2600000000000000000049 /* CountdownUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		CD2600000000000000000004 /* Countdown */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD260000000000000000003D /* Build configuration list for PBXNativeTarget "Countdown" */;
+			buildPhases = (
+				CD260000000000000000003A /* Sources */,
+				CD260000000000000000003B /* Frameworks */,
+				CD260000000000000000003C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Countdown;
+			productName = Countdown;
+			productReference = CD2600000000000000000039 /* Countdown.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CD2600000000000000000005 /* CountdownTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD2600000000000000000044 /* Build configuration list for PBXNativeTarget "CountdownTests" */;
+			buildPhases = (
+				CD2600000000000000000041 /* Sources */,
+				CD2600000000000000000042 /* Frameworks */,
+				CD2600000000000000000043 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CD2600000000000000000048 /* PBXTargetDependency */,
+			);
+			name = CountdownTests;
+			productName = CountdownTests;
+			productReference = CD2600000000000000000040 /* CountdownTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		CD2600000000000000000006 /* CountdownUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD260000000000000000004D /* Build configuration list for PBXNativeTarget "CountdownUITests" */;
+			buildPhases = (
+				CD260000000000000000004A /* Sources */,
+				CD260000000000000000004B /* Frameworks */,
+				CD260000000000000000004C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CD2600000000000000000051 /* PBXTargetDependency */,
+			);
+			name = CountdownUITests;
+			productName = CountdownUITests;
+			productReference = CD2600000000000000000049 /* CountdownUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		CD2600000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					CD2600000000000000000004 = {CreatedOnToolsVersion = 26.0; };
+					CD2600000000000000000005 = {CreatedOnToolsVersion = 26.0; TestTargetID = CD2600000000000000000004; };
+					CD2600000000000000000006 = {CreatedOnToolsVersion = 26.0; TestTargetID = CD2600000000000000000004; };
+				};
+			};
+			buildConfigurationList = CD2600000000000000000036 /* Build configuration list for PBXProject "Countdown" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base, "zh-Hans");
+			mainGroup = CD2600000000000000000002;
+			productRefGroup = CD2600000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				CD2600000000000000000004 /* Countdown */,
+				CD2600000000000000000005 /* CountdownTests */,
+				CD2600000000000000000006 /* CountdownUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CD260000000000000000003C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD2600000000000000000033 /* Assets.xcassets in Resources */,
+				CD2600000000000000000035 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD2600000000000000000043 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD260000000000000000004C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		CD260000000000000000003A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD2600000000000000000008 /* CountdownApp.swift in Sources */,
+				CD260000000000000000000B /* CountdownStore.swift in Sources */,
+				CD260000000000000000000E /* ImageVault.swift in Sources */,
+				CD2600000000000000000010 /* Records.swift in Sources */,
+				CD2600000000000000000012 /* Design.swift in Sources */,
+				CD2600000000000000000015 /* FoundationLunarCalendar.swift in Sources */,
+				CD2600000000000000000018 /* Models.swift in Sources */,
+				CD260000000000000000001A /* TimeEngine.swift in Sources */,
+				CD260000000000000000001C /* CalculatorScreen.swift in Sources */,
+				CD260000000000000000001F /* Editors.swift in Sources */,
+				CD2600000000000000000021 /* EventScreen.swift in Sources */,
+				CD2600000000000000000023 /* LensScreen.swift in Sources */,
+				CD2600000000000000000025 /* TimeText.swift in Sources */,
+				CD2600000000000000000027 /* ViewModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD2600000000000000000041 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD2600000000000000000029 /* TimeEngineTests.swift in Sources */,
+				CD260000000000000000002D /* RepositoryTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD260000000000000000004A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD2600000000000000000030 /* CountdownUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CD2600000000000000000048 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CD2600000000000000000004 /* Countdown */;
+			targetProxy = CD2600000000000000000047 /* PBXContainerItemProxy */;
+		};
+		CD2600000000000000000051 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CD2600000000000000000004 /* Countdown */;
+			targetProxy = CD2600000000000000000050 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		CD2600000000000000000037 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_COMPILATION_MODE = singlefile;
+				SWIFT_ENABLE_EXPLICIT_MODULES = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Debug;
+		};
+		CD2600000000000000000038 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_ENABLE_EXPLICIT_MODULES = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		CD260000000000000000003E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "时刻 · Countdown";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.countdownstudio.countdown;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		CD260000000000000000003F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "时刻 · Countdown";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.countdownstudio.countdown;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		CD2600000000000000000045 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.countdownstudio.countdown.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Countdown.app/Countdown";
+			};
+			name = Debug;
+		};
+		CD2600000000000000000046 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.countdownstudio.countdown.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Countdown.app/Countdown";
+			};
+			name = Release;
+		};
+		CD260000000000000000004E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.countdownstudio.countdown.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Countdown;
+			};
+			name = Debug;
+		};
+		CD260000000000000000004F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.countdownstudio.countdown.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Countdown;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CD2600000000000000000036 /* Build configuration list for PBXProject "Countdown" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CD2600000000000000000037 /* Debug */,
+				CD2600000000000000000038 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CD260000000000000000003D /* Build configuration list for PBXNativeTarget "Countdown" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CD260000000000000000003E /* Debug */,
+				CD260000000000000000003F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CD2600000000000000000044 /* Build configuration list for PBXNativeTarget "CountdownTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CD2600000000000000000045 /* Debug */,
+				CD2600000000000000000046 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CD260000000000000000004D /* Build configuration list for PBXNativeTarget "CountdownUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CD260000000000000000004E /* Debug */,
+				CD260000000000000000004F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = CD2600000000000000000001 /* Project object */;
+}

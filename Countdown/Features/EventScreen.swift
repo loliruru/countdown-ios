@@ -57,9 +57,6 @@ struct EventScreen: View {
             }
             .scrollPosition(id: $scrollID, anchor: .top)
             .background { CanvasBackground(palette: palette) }
-            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                if !model.state.rows.isEmpty { floatingControls }
-            }
             .navigationTitle(name)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton(action: settings) } }
             .navigationDestination(for: UUID.self) { id in
@@ -132,10 +129,13 @@ struct EventScreen: View {
 
     private var eventList: some View {
         VStack(alignment: .leading, spacing: 11) {
-            HStack {
-                Text("我的项目").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Text("\(model.state.rows.count) 项").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("我的项目").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text("\(model.state.rows.count) 项").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                floatingControls
             }
             .padding(.horizontal, 3)
 
@@ -212,8 +212,6 @@ struct EventScreen: View {
                     .accessibilityIdentifier("add-event")
             }
         }
-        .padding(.trailing, 20)
-        .padding(.vertical, 6)
         .disabled(model.isWriting)
     }
 

@@ -49,12 +49,18 @@ final class CountdownUITests: XCTestCase {
         app.tabBars.buttons["正数时"].tap()
         createEvent("Reading Since", kind: "正数时", in: app)
         XCTAssertTrue(app.staticTexts["Reading Since"].firstMatch.waitForExistence(timeout: 4))
+        let addAnother = app.buttons["add-event"]
+        if !addAnother.isHittable { app.swipeUp() }
+        XCTAssertTrue(addAnother.waitForExistence(timeout: 5))
+        addAnother.tap()
+        XCTAssertTrue(app.textFields["event-name"].waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["取消"].firstMatch.tap()
         app.tabBars.buttons["时间透镜"].tap()
         let add = app.buttons["add-lens"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
         let name = app.textFields["lens-name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 4))
+        XCTAssertTrue(name.waitForExistence(timeout: 5), app.debugDescription)
         name.tap()
         name.typeText("Project Window")
         app.buttons["save-lens"].tap()
@@ -88,8 +94,13 @@ final class CountdownUITests: XCTestCase {
         app.buttons["完成"].firstMatch.tap()
         app.tabBars.buttons["时间透镜"].tap()
         app.buttons["manage-lenses"].tap()
-        XCTAssertTrue(app.switches["lens-visibility-day"].waitForExistence(timeout: 5))
-        app.switches["lens-visibility-day"].tap()
+        XCTAssertTrue(app.navigationBars["管理透镜"].waitForExistence(timeout: 5), app.debugDescription)
+        let day = app.switches["lens-visibility-day"]
+        XCTAssertTrue(day.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(day.value as? String, "1")
+        day.tap()
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: day)
+        XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 5), .completed)
         XCTAssertTrue(app.switches["lens-visibility-week"].exists)
     }
 

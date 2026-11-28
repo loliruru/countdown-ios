@@ -43,7 +43,7 @@ xcodebuild test -project Countdown.xcodeproj -scheme Countdown \
   -resultBundlePath build/Countdown-tests.xcresult
 ```
 
-GitHub Actions 工作流选择 macOS Runner 上已安装的 iOS 26 模拟器，执行 SwiftPM XCTest、Xcode 测试与设备归档。构建成功时 `Countdown-iOS-builds` 包含模拟器 App ZIP、未签名的设备归档 ZIP 和 SHA-256 摘要。 `Countdown-build-evidence` 保存工具链、构建及测试日志和 XCTest 结果包。可在仓库 **Actions → Build and Test Countdown for iOS** 查看运行，并在工作流可手动触发时使用 **Run workflow**。
+GitHub Actions 在 macOS Runner 的 iOS 26 模拟器执行时间核心、集成及界面 XCTest，并生成设备归档。手动运行可选 `standalone_core` 以额外执行 macOS 上的 SwiftPM XCTest。构建成功时 `Countdown-iOS-builds` 包含模拟器 App ZIP、未签名设备归档 ZIP 和 SHA-256 摘要。`Countdown-build-evidence` 保存工具链、构建及测试日志和 XCTest 结果包。在仓库 **Actions → Build and Test Countdown for iOS** 可查看运行。
 
 ## 在 iPhone 安装开发版本
 

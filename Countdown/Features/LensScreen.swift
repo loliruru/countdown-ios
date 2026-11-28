@@ -6,6 +6,18 @@ private struct LensEditRequest: Identifiable {
     var id: UUID { lens.id }
 }
 
+private enum LensPresentation: Identifiable {
+    case manager
+    case editor(LensEditRequest)
+
+    var id: String {
+        switch self {
+        case .manager: "manager"
+        case .editor(let request): request.id.uuidString
+        }
+    }
+}
+
 struct LensScreen: View {
     let model: LensViewModel
     let active: Bool
@@ -17,8 +29,7 @@ struct LensScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @SceneStorage("scroll.lenses") private var scrollID: String?
     @State private var now = Date()
-    @State private var editor: LensEditRequest?
-    @State private var showsManager = false
+    @State private var presentation: LensPresentation?
     @State private var deleting: Lens?
 
     private var palette: DesignPalette { DesignPalette(dark: scheme == .dark, tone: .lens, automatic: automaticColor) }
@@ -37,7 +48,7 @@ struct LensScreen: View {
                     } else {
                         EmptyPanel(symbol: "circle.lefthalf.filled", title: "暂无可见透镜",
                                    text: "可以从管理中重新显示透镜，或创建自己的时间区间。",
-                                   accent: palette.accent, actionTitle: "管理透镜") { showsManager = true }
+                                   accent: palette.accent, actionTitle: "管理透镜") { presentation = .manager }
                             .modifier(SurfaceCard(palette: palette))
                     }
                 }
@@ -48,33 +59,32 @@ struct LensScreen: View {
             }
             .scrollPosition(id: $scrollID, anchor: .top)
             .background { CanvasBackground(palette: palette) }
-            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                GlassEffectContainer(spacing: 12) {
-                    HStack(spacing: 10) {
-                        GlassAction(icon: "slider.horizontal.3", label: "管理透镜", accent: palette.accent) { showsManager = true }
-                            .accessibilityIdentifier("manage-lenses")
-                        GlassAction(icon: "plus", label: "新建自定义透镜", accent: palette.accent, prominent: true) { create() }
-                            .accessibilityIdentifier("add-lens")
-                    }
-                }
-                .padding(.trailing, 20)
-                .padding(.vertical, 6)
-                .disabled(model.isWriting)
-            }
             .navigationTitle("时间透镜")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton(action: settings) } }
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("管理透镜", systemImage: "slider.horizontal.3") { presentation = .manager }
+                        .disabled(model.isWriting)
+                        .accessibilityIdentifier("manage-lenses")
+                    Button("新建自定义透镜", systemImage: "plus", action: create)
+                        .disabled(model.isWriting)
+                        .accessibilityIdentifier("add-lens")
+                    SettingsButton(action: settings)
+                }
+            }
         }
         .tint(palette.accent)
         .task { await model.load() }
-        .task(id: TickKey(active: active && editor == nil && !showsManager, revision: revision, rows: model.state.rows)) {
-            guard active, editor == nil, !showsManager else { return }
+        .task(id: TickKey(active: active && presentation == nil, revision: revision, rows: model.state.rows)) {
+            guard active, presentation == nil else { return }
             await refreshProgress()
         }
-        .sheet(item: $editor) { request in
-            LensEditor(request: request, model: model, palette: palette)
-        }
-        .sheet(isPresented: $showsManager) {
-            LensManager(model: model, palette: palette)
+        .sheet(item: $presentation) { sheet in
+            switch sheet {
+            case .manager:
+                LensManager(model: model, palette: palette)
+            case .editor(let request):
+                LensEditor(request: request, model: model, palette: palette)
+            }
         }
         .confirmationDialog("删除透镜", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { lens in
@@ -209,16 +219,17 @@ struct LensScreen: View {
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier("lens-row")
-        .accessibilityAction(named: "编辑") { editor = LensEditRequest(lens: item.lens, replacing: true) }
+        .accessibilityAction(named: "编辑") { edit(item.lens) }
         .contextMenu {
-            Button("编辑", systemImage: "pencil") { editor = LensEditRequest(lens: item.lens, replacing: true) }
+            Button("编辑", systemImage: "pencil") { edit(item.lens) }
             if item.lens.kind == .custom {
                 Button("删除", systemImage: "trash", role: .destructive) { deleting = item.lens }
             }
         }
     }
 
-    private func create() { editor = LensEditRequest(lens: model.draft(), replacing: false) }
+    private func create() { presentation = .editor(LensEditRequest(lens: model.draft(), replacing: false)) }
+    private func edit(_ lens: Lens) { presentation = .editor(LensEditRequest(lens: lens, replacing: true)) }
 
     private func coverColor(_ kind: LensKind) -> EventColor {
         guard automaticColor else { return .inherited }

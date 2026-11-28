@@ -23,8 +23,8 @@ struct EventScreen: View {
         self.automaticColor = automaticColor
         self.settings = settings
         let key = model.kind.rawValue
-        _scrollID = SceneStorage(wrappedValue: nil, "scroll.\(key)")
-        _storedDetail = SceneStorage(wrappedValue: nil, "detail.\(key)")
+        _scrollID = SceneStorage("scroll.\(key)")
+        _storedDetail = SceneStorage("detail.\(key)")
     }
 
     private var isCountdown: Bool { model.kind == .countdown }

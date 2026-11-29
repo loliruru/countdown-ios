@@ -116,7 +116,9 @@ final class CountdownUITests: XCTestCase {
         XCTAssertTrue(lunch.waitForExistence(timeout: 5))
         if !lunch.isHittable { app.swipeUp() }
         XCTAssertEqual(lunch.value as? String, "1")
-        lunch.tap()
+        // SwiftUI Form exposes a row-wide switch element around the native switch control.
+        let control = lunch.switches.firstMatch
+        (control.exists ? control : lunch).tap()
         let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: lunch)
         _ = XCTWaiter.wait(for: [off], timeout: 5)
         XCTAssertEqual(lunch.value as? String, "0", app.debugDescription)

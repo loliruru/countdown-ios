@@ -28,7 +28,7 @@ final class WorkCountdownModel {
         settings = (try? storage.load()) ?? WorkScheduleSettings()
     }
 
-    func save(_ updated: WorkScheduleSettings) throws {
+    func save(_ updated: WorkScheduleSettings) async throws {
         guard updated != settings else { return }
         try storage.save(updated)
         let old = settings
@@ -40,6 +40,7 @@ final class WorkCountdownModel {
         previousWidgetSettings.activityEnabled = updated.activityEnabled
         if previousWidgetSettings != updated { reloadWidget() }
         syncActivity()
+        await syncTask?.value
     }
 
     func setActive(_ active: Bool) {
@@ -99,7 +100,7 @@ final class WorkCountdownModel {
             if !retained, let target, target.day == original.day {
                 let canKeep = activity.activityState == .pending
                     ? current == nil && activity.attributes.activatedAt == target.start
-                    : current == target && now < target.activityStaleDate(activatedAt: activity.attributes.activatedAt)
+                    : current != nil && now < target.activityStaleDate(activatedAt: activity.attributes.activatedAt)
                 if canKeep {
                     let content = activityContent(for: target, activatedAt: activity.attributes.activatedAt)
                     if content.state != activity.content.state || content.staleDate != activity.content.staleDate {

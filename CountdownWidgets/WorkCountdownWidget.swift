@@ -46,8 +46,19 @@ private struct WorkCountdownProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WorkCountdownEntry) -> Void) {
+        if context.isPreview {
+            completion(placeholder(in: context))
+            return
+        }
         let now = Date.now
-        completion(context.isPreview ? placeholder(in: context) : loadTimeline(at: now, family: context.family).entries[0])
+        let settings = try? WorkCountdownStorage().load()
+        let content: WorkCountdownEntry.Content
+        if let settings {
+            content = settings.widgetEnabled ? .schedule(WorkSchedule(settings: settings).phase(at: now)) : .disabled
+        } else {
+            content = .unavailable
+        }
+        completion(WorkCountdownEntry(date: now, content: content))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<WorkCountdownEntry>) -> Void) {
@@ -128,9 +139,21 @@ private struct WorkCountdownWidgetView: View {
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                 }
             } else {
-                Image(systemName: phase.symbol).font(.system(size: 20, weight: .semibold))
-                    .widgetAccentable()
-                    .accessibilityLabel(phase.title)
+                VStack(spacing: 3) {
+                    Image(systemName: phase.symbol)
+                        .font(.system(size: 16, weight: .semibold))
+                        .widgetAccentable()
+                        .accessibilityLabel(phase.title)
+                    if let end = phase.countdownEnd {
+                        Text(.currentDate, format: .timer(countingDownIn: entry.date..<end, maxFieldCount: 2))
+                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .multilineTextAlignment(.center)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                            .frame(width: 42)
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -172,7 +195,10 @@ private struct WorkCountdownWidgetView: View {
 
     private func nextStart(_ phase: WorkCountdownPhase, date: Date) -> some View {
         HStack(spacing: 4) {
-            if case .beforeWork = phase {} else { Text("下次上班") }
+            switch phase {
+            case .afterWork, .dayOff: Text("下次上班")
+            default: EmptyView()
+            }
             Text(date, format: .dateTime.weekday(.abbreviated).hour().minute())
         }
         .font(.system(size: 10, weight: .medium))

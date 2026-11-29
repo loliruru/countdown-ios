@@ -8,6 +8,7 @@ struct WorkCountdownSettingsScreen: View {
     @State private var draft: WorkScheduleSettings
     @State private var editingDay: WorkDayEditor?
     @State private var saveError: String?
+    @State private var saving = false
 
     init(model: WorkCountdownModel, automaticColor: Bool) {
         self.model = model
@@ -55,19 +56,24 @@ struct WorkCountdownSettingsScreen: View {
                 Text(issue).font(.footnote).foregroundStyle(.red)
             }
         }
+        .disabled(saving)
         .navigationTitle("上下班倒计时")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("存储") {
-                    do {
-                        try model.save(draft)
-                        dismiss()
-                    } catch {
-                        saveError = error.localizedDescription
+                Button(saving ? "正在存储…" : "存储") {
+                    saving = true
+                    Task {
+                        defer { saving = false }
+                        do {
+                            try await model.save(draft)
+                            dismiss()
+                        } catch {
+                            saveError = error.localizedDescription
+                        }
                     }
                 }
-                .disabled(draft.validationIssue != nil)
+                .disabled(saving || draft.validationIssue != nil)
                 .accessibilityIdentifier("save-work-countdown")
             }
         }

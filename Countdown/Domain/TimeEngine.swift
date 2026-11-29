@@ -356,7 +356,7 @@ struct TimeEngine: Sendable {
         throw TimeError.noOccurrence
     }
 
-    private func weekday(_ day: CivilDate) throws -> Weekday {
+    func weekday(_ day: CivilDate) throws -> Weekday {
         guard let weekday = try Weekday.fromFoundation(calendar(in: Self.utc).component(.weekday, from: civilMidnight(day))) else {
             throw TimeError.invalidDate
         }

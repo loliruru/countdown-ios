@@ -53,10 +53,12 @@ private struct WorkActivityPresentation {
 
     init(context: ActivityViewContext<WorkActivityAttributes>) {
         self.context = context
-        if context.state.finished || .now >= context.state.shift.end {
+        let shift = context.state.shift
+        if context.state.finished || .now >= shift.end {
             status = .finished
         } else if context.isStale {
-            status = .expired
+            let staleDate = shift.activityStaleDate(activatedAt: context.attributes.activatedAt)
+            status = staleDate == shift.end ? .finished : .expired
         } else {
             status = .working
         }

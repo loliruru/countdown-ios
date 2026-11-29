@@ -29,8 +29,7 @@ struct WorkCountdownSettingsScreen: View {
                      : "工作时间跟随设备时区。点按星期以设置每周工作日。")
             }
             Section {
-                Toggle("从工作进度中扣除午休", isOn: $draft.deductLunch)
-                    .accessibilityIdentifier("work-deduct-lunch")
+                switchRow("从工作进度中扣除午休", isOn: $draft.deductLunch, identifier: "work-deduct-lunch")
                 timePicker("午休开始", selection: $draft.lunchStart)
                     .disabled(!draft.deductLunch)
                 timePicker("午休结束", selection: $draft.lunchEnd)
@@ -40,10 +39,8 @@ struct WorkCountdownSettingsScreen: View {
             }
             specialDays
             Section {
-                Toggle("自动锁屏倒计时", isOn: $draft.widgetEnabled)
-                    .accessibilityIdentifier("work-widget-enabled")
-                Toggle("实时活动与灵动岛", isOn: $draft.activityEnabled)
-                    .accessibilityIdentifier("work-activity-enabled")
+                switchRow("自动锁屏倒计时", isOn: $draft.widgetEnabled, identifier: "work-widget-enabled")
+                switchRow("实时活动与灵动岛", isOn: $draft.activityEnabled, identifier: "work-activity-enabled")
                 if draft.activityEnabled, let message = model.activityMessage {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -122,6 +119,19 @@ struct WorkCountdownSettingsScreen: View {
 
     private var palette: DesignPalette {
         DesignPalette(dark: colorScheme == .dark, tone: .lens, automatic: automaticColor)
+    }
+
+    private func switchRow(_ title: String, isOn: Binding<Bool>, identifier: String) -> some View {
+        HStack(spacing: 8) {
+            Text(title).accessibilityHidden(true)
+            Spacer(minLength: 4)
+            Toggle(title, isOn: isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel(title)
+                .accessibilityIdentifier(identifier)
+        }
     }
 
     private func timePicker(_ title: String, selection: Binding<LocalTime>) -> some View {

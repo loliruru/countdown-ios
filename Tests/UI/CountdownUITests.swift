@@ -117,6 +117,9 @@ final class CountdownUITests: XCTestCase {
         if !lunch.isHittable { app.swipeUp() }
         XCTAssertEqual(lunch.value as? String, "1")
         lunch.tap()
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: lunch)
+        _ = XCTWaiter.wait(for: [off], timeout: 5)
+        XCTAssertEqual(lunch.value as? String, "0", app.debugDescription)
         let save = app.buttons["save-work-countdown"]
         XCTAssertTrue(save.exists)
         save.tap()

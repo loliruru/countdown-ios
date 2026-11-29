@@ -109,6 +109,40 @@ final class CountdownUITests: XCTestCase {
     }
 
     @MainActor
+    func testWorkCountdownSettingsPersistAcrossRelaunch() {
+        let app = launch()
+        openWorkSettings(in: app)
+        let lunch = app.switches["work-deduct-lunch"]
+        XCTAssertTrue(lunch.waitForExistence(timeout: 5))
+        if !lunch.isHittable { app.swipeUp() }
+        XCTAssertEqual(lunch.value as? String, "1")
+        lunch.tap()
+        let save = app.buttons["save-work-countdown"]
+        XCTAssertTrue(save.exists)
+        save.tap()
+        XCTAssertTrue(app.buttons["open-work-countdown"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launch()
+        openWorkSettings(in: app)
+        if !lunch.isHittable { app.swipeUp() }
+        XCTAssertEqual(lunch.value as? String, "0")
+    }
+
+    @MainActor
+    private func openWorkSettings(in app: XCUIApplication) {
+        let entry = app.buttons["open-work-countdown"]
+        if !entry.exists {
+            let settings = app.buttons["open-settings"].firstMatch
+            XCTAssertTrue(settings.waitForExistence(timeout: 10))
+            settings.tap()
+        }
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["上下班倒计时"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func launch() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -1,0 +1,189 @@
+import SwiftUI
+
+struct WorkCountdownSettingsScreen: View {
+    let model: WorkCountdownModel
+    let automaticColor: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: WorkScheduleSettings
+    @State private var editingDay: WorkDayEditor?
+    @State private var saveError: String?
+
+    init(model: WorkCountdownModel, automaticColor: Bool) {
+        self.model = model
+        self.automaticColor = automaticColor
+        _draft = State(initialValue: model.settings)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                timePicker("上班时间", selection: $draft.start)
+                timePicker("下班时间", selection: $draft.end)
+                WeekdaySelector(mask: $draft.weekdays, tint: palette.accent)
+            } header: {
+                Text("工作班次")
+            } footer: {
+                Text(draft.end < draft.start ? "该班次跨午夜，按上班当天判定是否工作。"
+                     : "工作时间跟随设备时区。点按星期以设置每周工作日。")
+            }
+            Section {
+                Toggle("从工作进度中扣除午休", isOn: $draft.deductLunch)
+                    .accessibilityIdentifier("work-deduct-lunch")
+                timePicker("午休开始", selection: $draft.lunchStart)
+                    .disabled(!draft.deductLunch)
+                timePicker("午休结束", selection: $draft.lunchEnd)
+                    .disabled(!draft.deductLunch)
+            } footer: {
+                Text("午休期间，工作进度暂停，距离下班的倒计时继续。")
+            }
+            specialDays
+            Section {
+                Toggle("自动锁屏倒计时", isOn: $draft.widgetEnabled)
+                    .accessibilityIdentifier("work-widget-enabled")
+                Toggle("实时活动与灵动岛", isOn: $draft.activityEnabled)
+                    .accessibilityIdentifier("work-activity-enabled")
+                if draft.activityEnabled, let message = model.activityMessage {
+                    Text(message).font(.footnote).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("锁屏与灵动岛")
+            } footer: {
+                Text("请在系统锁屏编辑界面添加「上下班倒计时」小组件。启用实时活动后，在 App 打开时会开启本班次的活动，或安排下次上班时由 iOS 提醒并开启。单次活动最长 8 小时。")
+            }
+            if let issue = draft.validationIssue {
+                Text(issue).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .navigationTitle("上下班倒计时")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("存储") {
+                    do {
+                        try model.save(draft)
+                        dismiss()
+                    } catch {
+                        saveError = error.localizedDescription
+                    }
+                }
+                .disabled(draft.validationIssue != nil)
+                .accessibilityIdentifier("save-work-countdown")
+            }
+        }
+        .sheet(item: $editingDay) { day in
+            WorkDayOverrideScreen(day: day) { civilDate, kind in
+                if let old = day.existingDay, old != civilDate { draft.overrides.removeValue(forKey: old) }
+                draft.overrides[civilDate] = kind
+            }
+        }
+        .alert("无法存储", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("好") { saveError = nil }
+        } message: {
+            Text(saveError ?? "")
+        }
+    }
+
+    private var specialDays: some View {
+        Section {
+            ForEach(draft.overrides.keys.sorted(by: { specialDate($0) < specialDate($1) }), id: \.self) { day in
+                if let kind = draft.overrides[day] {
+                    Button {
+                        editingDay = WorkDayEditor(date: specialDate(day), kind: kind, existingDay: day)
+                    } label: {
+                        LabeledContent {
+                            Text(kind.label).foregroundStyle(.secondary)
+                        } label: {
+                            Text(specialDate(day), format: .dateTime.year().month().day())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .swipeActions {
+                        Button("删除", role: .destructive) { draft.overrides.removeValue(forKey: day) }
+                    }
+                }
+            }
+            Button("添加特殊日期", systemImage: "calendar.badge.plus") {
+                editingDay = WorkDayEditor(date: .now, kind: .holiday, existingDay: nil)
+            }
+            .accessibilityIdentifier("add-work-date")
+        } header: {
+            Text("节假日与特殊工作日")
+        } footer: {
+            Text("逐日添加节假日或补班日。特殊日期优先于每周工作日，可向左轻扫删除。")
+        }
+    }
+
+    private var palette: DesignPalette {
+        DesignPalette(dark: colorScheme == .dark, tone: .lens, automatic: automaticColor)
+    }
+
+    private func timePicker(_ title: String, selection: Binding<LocalTime>) -> some View {
+        let reference = Date(timeIntervalSinceReferenceDate: 0)
+        let engine = TimeEngine()
+        return DatePicker(title, selection: Binding {
+            reference.addingTimeInterval(selection.wrappedValue.seconds)
+        } set: {
+            selection.wrappedValue = engine.localTime($0, in: TimeEngine.utc)
+        }, displayedComponents: .hourAndMinute)
+        .environment(\.timeZone, TimeEngine.utc)
+    }
+
+    private func specialDate(_ civilDate: CivilDate) -> Date {
+        (try? TimeEngine().wallDate(civilDate, .noon, in: .current)) ?? .now
+    }
+}
+
+private struct WorkDayEditor: Identifiable {
+    let id = UUID()
+    let date: Date
+    let kind: WorkdayOverride
+    let existingDay: CivilDate?
+}
+
+private struct WorkDayOverrideScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var date: Date
+    @State private var kind: WorkdayOverride
+    let save: (CivilDate, WorkdayOverride) -> Void
+
+    init(day: WorkDayEditor, save: @escaping (CivilDate, WorkdayOverride) -> Void) {
+        _date = State(initialValue: day.date)
+        _kind = State(initialValue: day.kind)
+        self.save = save
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("日期", selection: $date, displayedComponents: .date)
+                Picker("当天安排", selection: $kind) {
+                    Text(WorkdayOverride.holiday.label).tag(WorkdayOverride.holiday)
+                    Text(WorkdayOverride.working.label).tag(WorkdayOverride.working)
+                }
+                .pickerStyle(.inline)
+            }
+            .navigationTitle("特殊日期")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") {
+                        save(TimeEngine().civilDate(date, in: .current), kind)
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("save-work-date")
+                }
+            }
+        }
+    }
+}
+
+private extension WorkdayOverride {
+    var label: String {
+        switch self {
+        case .holiday: "节假日"
+        case .working: "特殊工作日"
+        }
+    }
+}

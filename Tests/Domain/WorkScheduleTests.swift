@@ -1,0 +1,157 @@
+import Foundation
+import XCTest
+
+#if SWIFT_PACKAGE
+@testable import CountdownCore
+#else
+@testable import Countdown
+#endif
+
+final class WorkScheduleTests: XCTestCase {
+    private let singapore = TimeZone(identifier: "Asia/Singapore")!
+    private let monday = CivilDate(year: 2026, month: 11, day: 30)
+    private let engine = TimeEngine()
+
+    func testPhasesIncludeExactBoundariesAndMidnight() throws {
+        let schedule = WorkSchedule(settings: WorkScheduleSettings(), zone: singapore)
+        let tuesday = try engine.addCivilDays(1, to: monday)
+        let mon = try XCTUnwrap(schedule.shift(on: monday))
+        let tue = try XCTUnwrap(schedule.shift(on: tuesday))
+
+        XCTAssertEqual(schedule.phase(at: mon.start.addingTimeInterval(-1)), .beforeWork(mon))
+        XCTAssertEqual(schedule.phase(at: mon.start), .working(mon))
+        XCTAssertEqual(schedule.phase(at: mon.end.addingTimeInterval(-1)), .working(mon))
+        XCTAssertEqual(schedule.phase(at: mon.end), .afterWork(next: tue))
+        XCTAssertEqual(schedule.phase(at: try engine.startOfDay(tuesday, in: singapore)), .beforeWork(tue))
+    }
+
+    func testHolidayAndWeekendOverridesAndNextWorkday() throws {
+        var settings = WorkScheduleSettings()
+        let saturday = try engine.addCivilDays(-2, to: monday)
+        let sunday = try engine.addCivilDays(-1, to: monday)
+        let tuesday = try engine.addCivilDays(1, to: monday)
+        settings.overrides = [monday: .holiday, saturday: .working]
+        let schedule = WorkSchedule(settings: settings, zone: singapore)
+        let special = try XCTUnwrap(schedule.shift(on: saturday))
+        let tue = try XCTUnwrap(schedule.shift(on: tuesday))
+
+        XCTAssertEqual(schedule.phase(at: special.start), .working(special))
+        XCTAssertEqual(schedule.phase(at: try engine.startOfDay(sunday, in: singapore)), .dayOff(next: tue))
+        XCTAssertEqual(schedule.phase(at: try engine.startOfDay(monday, in: singapore)), .dayOff(next: tue))
+        XCTAssertNil(schedule.shift(on: monday))
+        XCTAssertNil(schedule.shift(on: sunday))
+    }
+
+    func testZeroWeeklyDaysAllowsDistantSpecialWorkday() throws {
+        var settings = WorkScheduleSettings()
+        settings.weekdays = 0
+        let now = try engine.startOfDay(monday, in: singapore)
+        var schedule = WorkSchedule(settings: settings, zone: singapore)
+        XCTAssertEqual(schedule.phase(at: now), .dayOff(next: nil))
+
+        let special = try engine.addCivilDays(100, to: monday)
+        settings.overrides[special] = .working
+        schedule = WorkSchedule(settings: settings, zone: singapore)
+        XCTAssertEqual(schedule.nextShift(after: now)?.day, special)
+    }
+
+    func testOvernightShiftContinuesIntoHoliday() throws {
+        var settings = WorkScheduleSettings()
+        settings.start = LocalTime(hour: 22, minute: 0)
+        settings.end = LocalTime(hour: 6, minute: 0)
+        settings.lunchStart = LocalTime(hour: 1, minute: 0)
+        settings.lunchEnd = LocalTime(hour: 2, minute: 0)
+        let tuesday = try engine.addCivilDays(1, to: monday)
+        let wednesday = try engine.addCivilDays(2, to: monday)
+        settings.overrides[tuesday] = .holiday
+        let schedule = WorkSchedule(settings: settings, zone: singapore)
+        let shift = try XCTUnwrap(schedule.shift(on: monday))
+        let next = try XCTUnwrap(schedule.shift(on: wednesday))
+        let midnight = try engine.startOfDay(tuesday, in: singapore)
+
+        XCTAssertEqual(schedule.phase(at: midnight), .working(shift))
+        XCTAssertEqual(schedule.phase(at: shift.end), .afterWork(next: next))
+        XCTAssertEqual(shift.workingDuration, 7 * 3_600)
+        XCTAssertEqual(shift.fraction(at: midnight.addingTimeInterval(1.5 * 3_600)), 3.0 / 7, accuracy: 0.00001)
+    }
+
+    func testLunchStopsProgressWhileCountdownKeepsItsEndDate() throws {
+        var settings = WorkScheduleSettings()
+        var schedule = WorkSchedule(settings: settings, zone: singapore)
+        let lunchStart = try engine.wallDate(monday, settings.lunchStart, in: singapore)
+        let lunchEnd = try engine.wallDate(monday, settings.lunchEnd, in: singapore)
+        let shift = try XCTUnwrap(schedule.shift(on: monday))
+        XCTAssertEqual(shift.workingDuration, 8 * 3_600)
+        XCTAssertEqual(shift.fraction(at: lunchStart), 0.375)
+        XCTAssertEqual(shift.fraction(at: lunchStart.addingTimeInterval(1_800)), 0.375)
+        XCTAssertEqual(shift.fraction(at: lunchEnd), 0.375)
+        XCTAssertEqual(shift.percent(at: lunchEnd), 37)
+        XCTAssertEqual(shift.percent(at: shift.end), 100)
+        XCTAssertEqual(schedule.phase(at: lunchStart).countdownEnd, shift.end)
+        XCTAssertNil(shift.circularProgressRange(at: lunchStart))
+        let resumed = try XCTUnwrap(shift.circularProgressRange(at: lunchEnd))
+        XCTAssertEqual(lunchEnd.timeIntervalSince(resumed.lowerBound) / resumed.upperBound.timeIntervalSince(resumed.lowerBound), 0.375)
+
+        settings.deductLunch = false
+        schedule = WorkSchedule(settings: settings, zone: singapore)
+        let uninterrupted = try XCTUnwrap(schedule.shift(on: monday))
+        XCTAssertEqual(uninterrupted.workingDuration, 9 * 3_600)
+        XCTAssertEqual(uninterrupted.fraction(at: lunchEnd), 4.0 / 9, accuracy: 0.00001)
+    }
+
+    func testProgressUsesElapsedTimeAcrossSpringForward() throws {
+        let newYork = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let day = CivilDate(year: 2026, month: 3, day: 8)
+        var settings = WorkScheduleSettings()
+        settings.weekdays = Weekday.all
+        settings.start = LocalTime(hour: 1, minute: 0)
+        settings.end = LocalTime(hour: 5, minute: 0)
+        settings.lunchStart = LocalTime(hour: 1, minute: 30)
+        settings.lunchEnd = LocalTime(hour: 3, minute: 30)
+        let shift = try XCTUnwrap(WorkSchedule(settings: settings, zone: newYork).shift(on: day))
+        XCTAssertEqual(shift.end.timeIntervalSince(shift.start), 3 * 3_600)
+        XCTAssertEqual(shift.workingDuration, 2 * 3_600)
+        XCTAssertEqual(shift.fraction(at: shift.start.addingTimeInterval(3_600)), 0.25)
+    }
+
+    func testTimelineContainsUpcomingTransitionsAndLunchBoundaries() throws {
+        let schedule = WorkSchedule(settings: WorkScheduleSettings(), zone: singapore)
+        let shift = try XCTUnwrap(schedule.shift(on: monday))
+        let now = try engine.startOfDay(monday, in: singapore)
+        let tuesday = try engine.addCivilDays(1, to: monday)
+        let midnight = try engine.startOfDay(tuesday, in: singapore)
+        let limit = midnight.addingTimeInterval(1)
+        let timeline = schedule.timeline(from: now, until: limit, includesProgressSamples: true)
+        let dates = timeline.map(\.date)
+
+        XCTAssertEqual(dates.first, now)
+        XCTAssertEqual(dates.last, midnight)
+        XCTAssertEqual(dates, dates.sorted())
+        XCTAssertEqual(Set(dates).count, dates.count)
+        XCTAssertTrue(dates.contains(shift.start))
+        XCTAssertTrue(dates.contains(shift.end))
+        XCTAssertTrue(dates.contains(shift.workingIntervals[0].end))
+        XCTAssertTrue(dates.contains(shift.workingIntervals[1].start))
+        XCTAssertEqual(schedule.timeline(from: now, until: limit, includesProgressSamples: false).count, 4)
+    }
+
+    func testActivityLimitDoesNotChangeWidgetCountdownOrCompleteTheShift() throws {
+        let schedule = WorkSchedule(settings: WorkScheduleSettings(), zone: singapore)
+        let shift = try XCTUnwrap(schedule.shift(on: monday))
+        let cutoff = shift.activityStaleDate(activatedAt: shift.start)
+        XCTAssertEqual(cutoff.timeIntervalSince(shift.start), 8 * 3_600)
+        XCTAssertEqual(schedule.phase(at: cutoff), .working(shift))
+        XCTAssertEqual(schedule.phase(at: cutoff).countdownEnd, shift.end)
+        XCTAssertLessThan(shift.percent(at: cutoff), 100)
+        XCTAssertEqual(shift.activityStaleDate(activatedAt: shift.start.addingTimeInterval(3_600)), shift.end)
+    }
+
+    func testSettingsRoundTripPreservesOverridesAndOptions() throws {
+        var settings = WorkScheduleSettings()
+        settings.overrides[monday] = .holiday
+        settings.activityEnabled = true
+        settings.widgetEnabled = false
+        settings.weekdays = Weekday.saturday.bit
+        XCTAssertEqual(try JSONDecoder().decode(WorkScheduleSettings.self, from: JSONEncoder().encode(settings)), settings)
+    }
+}

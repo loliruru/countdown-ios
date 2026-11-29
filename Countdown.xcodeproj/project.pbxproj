@@ -25,6 +25,22 @@
 		CD2600000000000000000030 /* CountdownUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000002F /* CountdownUITests.swift */; };
 		CD2600000000000000000033 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000032 /* Assets.xcassets */; };
 		CD2600000000000000000035 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000034 /* PrivacyInfo.xcprivacy */; };
+		CD2600000000000000000079 /* WorkSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000061 /* WorkSchedule.swift */; };
+		CD260000000000000000007A /* WorkCountdownStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000062 /* WorkCountdownStorage.swift */; };
+		CD260000000000000000007B /* WorkActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000063 /* WorkActivityAttributes.swift */; };
+		CD260000000000000000007C /* WorkCountdownModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000064 /* WorkCountdownModel.swift */; };
+		CD260000000000000000007D /* WorkCountdownSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000065 /* WorkCountdownSettings.swift */; };
+		CD260000000000000000007E /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000017 /* Models.swift */; };
+		CD260000000000000000007F /* TimeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000019 /* TimeEngine.swift */; };
+		CD2600000000000000000080 /* FoundationLunarCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000014 /* FoundationLunarCalendar.swift */; };
+		CD2600000000000000000081 /* WorkSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000061 /* WorkSchedule.swift */; };
+		CD2600000000000000000082 /* WorkCountdownStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000062 /* WorkCountdownStorage.swift */; };
+		CD2600000000000000000083 /* WorkActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000063 /* WorkActivityAttributes.swift */; };
+		CD2600000000000000000084 /* WorkCountdownWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000006B /* WorkCountdownWidget.swift */; };
+		CD2600000000000000000085 /* WorkCountdownPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000006C /* WorkCountdownPresentation.swift */; };
+		CD2600000000000000000086 /* WorkCountdownLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000006D /* WorkCountdownLiveActivity.swift */; };
+		CD2600000000000000000087 /* CountdownWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = CD260000000000000000006E /* CountdownWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		CD2600000000000000000089 /* WorkScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000088 /* WorkScheduleTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,7 +58,28 @@
 			remoteGlobalIDString = CD2600000000000000000004;
 			remoteInfo = Countdown;
 		};
+		CD2600000000000000000071 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CD2600000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CD260000000000000000006F;
+			remoteInfo = CountdownWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CD2600000000000000000070 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CD2600000000000000000087 /* CountdownWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		CD2600000000000000000007 /* CountdownApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CountdownApp.swift"; sourceTree = "<group>"; };
@@ -67,6 +104,20 @@
 		CD2600000000000000000039 /* Countdown.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Countdown.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CD2600000000000000000040 /* CountdownTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CountdownTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CD2600000000000000000049 /* CountdownUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CountdownUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD2600000000000000000061 /* WorkSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkSchedule.swift; sourceTree = "<group>"; };
+		CD2600000000000000000062 /* WorkCountdownStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCountdownStorage.swift; sourceTree = "<group>"; };
+		CD2600000000000000000063 /* WorkActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkActivityAttributes.swift; sourceTree = "<group>"; };
+		CD2600000000000000000064 /* WorkCountdownModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCountdownModel.swift; sourceTree = "<group>"; };
+		CD2600000000000000000065 /* WorkCountdownSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCountdownSettings.swift; sourceTree = "<group>"; };
+		CD2600000000000000000066 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CD2600000000000000000067 /* Countdown.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Countdown.entitlements; sourceTree = "<group>"; };
+		CD2600000000000000000069 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CD260000000000000000006A /* CountdownWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CountdownWidgets.entitlements; sourceTree = "<group>"; };
+		CD260000000000000000006B /* WorkCountdownWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCountdownWidget.swift; sourceTree = "<group>"; };
+		CD260000000000000000006C /* WorkCountdownPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCountdownPresentation.swift; sourceTree = "<group>"; };
+		CD260000000000000000006D /* WorkCountdownLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCountdownLiveActivity.swift; sourceTree = "<group>"; };
+		CD260000000000000000006E /* CountdownWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CountdownWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD2600000000000000000088 /* WorkScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkScheduleTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -91,6 +142,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CD2600000000000000000074 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -101,9 +159,12 @@
 				CD2600000000000000000013 /* Design */,
 				CD2600000000000000000016 /* Domain */,
 				CD260000000000000000001D /* Features */,
+				CD2600000000000000000060 /* Shared */,
 				CD2600000000000000000007 /* CountdownApp.swift */,
 				CD2600000000000000000032 /* Assets.xcassets */,
 				CD2600000000000000000034 /* PrivacyInfo.xcprivacy */,
+				CD2600000000000000000066 /* Info.plist */,
+				CD2600000000000000000067 /* Countdown.entitlements */,
 			);
 			path = "Countdown";
 			sourceTree = "<group>";
@@ -132,6 +193,7 @@
 				CD2600000000000000000014 /* FoundationLunarCalendar.swift */,
 				CD2600000000000000000017 /* Models.swift */,
 				CD2600000000000000000019 /* TimeEngine.swift */,
+				CD2600000000000000000061 /* WorkSchedule.swift */,
 			);
 			path = "Domain";
 			sourceTree = "<group>";
@@ -145,6 +207,8 @@
 				CD2600000000000000000022 /* LensScreen.swift */,
 				CD2600000000000000000024 /* TimeText.swift */,
 				CD2600000000000000000026 /* ViewModels.swift */,
+				CD2600000000000000000064 /* WorkCountdownModel.swift */,
+				CD2600000000000000000065 /* WorkCountdownSettings.swift */,
 			);
 			path = "Features";
 			sourceTree = "<group>";
@@ -153,6 +217,7 @@
 			isa = PBXGroup;
 			children = (
 				CD2600000000000000000028 /* TimeEngineTests.swift */,
+				CD2600000000000000000088 /* WorkScheduleTests.swift */,
 			);
 			path = "Domain";
 			sourceTree = "<group>";
@@ -183,10 +248,32 @@
 			path = "UI";
 			sourceTree = "<group>";
 		};
+		CD2600000000000000000060 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				CD2600000000000000000062 /* WorkCountdownStorage.swift */,
+				CD2600000000000000000063 /* WorkActivityAttributes.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		CD2600000000000000000068 /* CountdownWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				CD260000000000000000006B /* WorkCountdownWidget.swift */,
+				CD260000000000000000006C /* WorkCountdownPresentation.swift */,
+				CD260000000000000000006D /* WorkCountdownLiveActivity.swift */,
+				CD2600000000000000000069 /* Info.plist */,
+				CD260000000000000000006A /* CountdownWidgets.entitlements */,
+			);
+			path = CountdownWidgets;
+			sourceTree = "<group>";
+		};
 		CD2600000000000000000002 = {
 			isa = PBXGroup;
 			children = (
 				CD2600000000000000000009 /* Countdown */,
+				CD2600000000000000000068 /* CountdownWidgets */,
 				CD260000000000000000002B /* Tests */,
 				CD2600000000000000000003 /* Products */,
 			);
@@ -196,6 +283,7 @@
 			isa = PBXGroup;
 			children = (
 				CD2600000000000000000039 /* Countdown.app */,
+				CD260000000000000000006E /* CountdownWidgets.appex */,
 				CD2600000000000000000040 /* CountdownTests.xctest */,
 				CD2600000000000000000049 /* CountdownUITests.xctest */,
 			);
@@ -212,10 +300,12 @@
 				CD260000000000000000003A /* Sources */,
 				CD260000000000000000003B /* Frameworks */,
 				CD260000000000000000003C /* Resources */,
+				CD2600000000000000000070 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CD2600000000000000000072 /* PBXTargetDependency */,
 			);
 			name = Countdown;
 			productName = Countdown;
@@ -258,6 +348,23 @@
 			productReference = CD2600000000000000000049 /* CountdownUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		CD260000000000000000006F /* CountdownWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD2600000000000000000076 /* Build configuration list for PBXNativeTarget "CountdownWidgets" */;
+			buildPhases = (
+				CD2600000000000000000073 /* Sources */,
+				CD2600000000000000000074 /* Frameworks */,
+				CD2600000000000000000075 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CountdownWidgets;
+			productName = CountdownWidgets;
+			productReference = CD260000000000000000006E /* CountdownWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -268,9 +375,10 @@
 				LastSwiftUpdateCheck = 2600;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
-					CD2600000000000000000004 = {CreatedOnToolsVersion = 26.0; };
+					CD2600000000000000000004 = {CreatedOnToolsVersion = 26.0; SystemCapabilities = { com.apple.ApplicationGroups.iOS = { enabled = 1; }; }; };
 					CD2600000000000000000005 = {CreatedOnToolsVersion = 26.0; TestTargetID = CD2600000000000000000004; };
 					CD2600000000000000000006 = {CreatedOnToolsVersion = 26.0; TestTargetID = CD2600000000000000000004; };
+					CD260000000000000000006F = {CreatedOnToolsVersion = 26.0; SystemCapabilities = { com.apple.ApplicationGroups.iOS = { enabled = 1; }; }; };
 				};
 			};
 			buildConfigurationList = CD2600000000000000000036 /* Build configuration list for PBXProject "Countdown" */;
@@ -284,6 +392,7 @@
 			projectRoot = "";
 			targets = (
 				CD2600000000000000000004 /* Countdown */,
+				CD260000000000000000006F /* CountdownWidgets */,
 				CD2600000000000000000005 /* CountdownTests */,
 				CD2600000000000000000006 /* CountdownUITests */,
 			);
@@ -314,6 +423,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CD2600000000000000000075 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -335,6 +451,11 @@
 				CD2600000000000000000023 /* LensScreen.swift in Sources */,
 				CD2600000000000000000025 /* TimeText.swift in Sources */,
 				CD2600000000000000000027 /* ViewModels.swift in Sources */,
+				CD2600000000000000000079 /* WorkSchedule.swift in Sources */,
+				CD260000000000000000007A /* WorkCountdownStorage.swift in Sources */,
+				CD260000000000000000007B /* WorkActivityAttributes.swift in Sources */,
+				CD260000000000000000007C /* WorkCountdownModel.swift in Sources */,
+				CD260000000000000000007D /* WorkCountdownSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -343,6 +464,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CD2600000000000000000029 /* TimeEngineTests.swift in Sources */,
+				CD2600000000000000000089 /* WorkScheduleTests.swift in Sources */,
 				CD260000000000000000002D /* RepositoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -352,6 +474,22 @@
 			buildActionMask = 2147483647;
 			files = (
 				CD2600000000000000000030 /* CountdownUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD2600000000000000000073 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD260000000000000000007E /* Models.swift in Sources */,
+				CD260000000000000000007F /* TimeEngine.swift in Sources */,
+				CD2600000000000000000080 /* FoundationLunarCalendar.swift in Sources */,
+				CD2600000000000000000081 /* WorkSchedule.swift in Sources */,
+				CD2600000000000000000082 /* WorkCountdownStorage.swift in Sources */,
+				CD2600000000000000000083 /* WorkActivityAttributes.swift in Sources */,
+				CD2600000000000000000084 /* WorkCountdownWidget.swift in Sources */,
+				CD2600000000000000000085 /* WorkCountdownPresentation.swift in Sources */,
+				CD2600000000000000000086 /* WorkCountdownLiveActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -367,6 +505,11 @@
 			isa = PBXTargetDependency;
 			target = CD2600000000000000000004 /* Countdown */;
 			targetProxy = CD2600000000000000000050 /* PBXContainerItemProxy */;
+		};
+		CD2600000000000000000072 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CD260000000000000000006F /* CountdownWidgets */;
+			targetProxy = CD2600000000000000000071 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -420,9 +563,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Countdown/Countdown.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Countdown/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "时刻 · Countdown";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -441,9 +586,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Countdown/Countdown.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Countdown/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "时刻 · Countdown";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -513,6 +660,40 @@
 			};
 			name = Release;
 		};
+		CD2600000000000000000077 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CountdownWidgets/CountdownWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CountdownWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.countdownstudio.countdown.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		CD2600000000000000000078 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CountdownWidgets/CountdownWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CountdownWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.countdownstudio.countdown.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -548,6 +729,15 @@
 			buildConfigurations = (
 				CD260000000000000000004E /* Debug */,
 				CD260000000000000000004F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CD2600000000000000000076 /* Build configuration list for PBXNativeTarget "CountdownWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CD2600000000000000000077 /* Debug */,
+				CD2600000000000000000078 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

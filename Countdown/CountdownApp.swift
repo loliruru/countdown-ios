@@ -7,12 +7,15 @@ struct CountdownApp: App {
     @State private var root: AppServices?
     @State private var issue: String?
     @State private var appearance = PreferencesModel(defaults: LocalLaunch.defaults)
+    @State private var showingSettings = false
+    @State private var showingWorkSettings = false
 
     var body: some Scene {
         WindowGroup {
             Group {
                 if let root {
-                    RootTabs(services: root, preferences: appearance)
+                    RootTabs(services: root, preferences: appearance, showingSettings: $showingSettings,
+                             showingWorkSettings: $showingWorkSettings)
                 } else if let issue {
                     ContentUnavailableView {
                         Label("资料暂时无法打开", systemImage: "internaldrive")
@@ -27,6 +30,11 @@ struct CountdownApp: App {
             }
             .preferredColorScheme(colorScheme)
             .task { if root == nil { await start() } }
+            .onOpenURL { url in
+                guard url == WorkCountdownStorage.settingsURL else { return }
+                showingWorkSettings = true
+                showingSettings = true
+            }
         }
     }
 
@@ -73,15 +81,20 @@ private struct RootTabs: View {
     @SceneStorage("activeTab") private var selected = MainTab.countdown.rawValue
     @Environment(\.scenePhase) private var phase
     @State private var revision = 0
-    @State private var showingSettings = false
+    @Binding var showingSettings: Bool
+    @Binding var showingWorkSettings: Bool
+    @State private var workCountdown = WorkCountdownModel(defaults: LocalLaunch.defaults, testID: LocalLaunch.id)
     @State private var countdown: EventViewModel
     @State private var countUp: EventViewModel
     @State private var lenses: LensViewModel
     @State private var calculator: CalculatorViewModel
     let preferences: PreferencesModel
 
-    init(services: AppServices, preferences: PreferencesModel) {
+    init(services: AppServices, preferences: PreferencesModel, showingSettings: Binding<Bool>,
+         showingWorkSettings: Binding<Bool>) {
         self.preferences = preferences
+        _showingSettings = showingSettings
+        _showingWorkSettings = showingWorkSettings
         _countdown = State(initialValue: EventViewModel(kind: .countdown, services: services))
         _countUp = State(initialValue: EventViewModel(kind: .countUp, services: services))
         _lenses = State(initialValue: LensViewModel(services: services))
@@ -107,12 +120,21 @@ private struct RootTabs: View {
             }
         }
         .tabBarMinimizeBehavior(.never)
-        .sheet(isPresented: $showingSettings) { SettingsScreen(model: preferences) }
-        .onChange(of: phase) { _, next in if next == .active { revision += 1 } }
+        .sheet(isPresented: $showingSettings, onDismiss: { showingWorkSettings = false }) {
+            SettingsScreen(model: preferences, workCountdown: workCountdown, showingWork: $showingWorkSettings)
+        }
+        .onChange(of: phase, initial: true) { _, next in
+            workCountdown.setActive(next == .active)
+            if next == .active { revision += 1 }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             revision += 1
+            workCountdown.clockChanged()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in revision += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            revision += 1
+            workCountdown.clockChanged(onlyIfZoneChanged: true)
+        }
     }
 
     private func active(_ tab: MainTab) -> Bool {
@@ -126,18 +148,35 @@ struct SettingsButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button("外观设置", systemImage: "gearshape", action: action)
+        Button("设置", systemImage: "gearshape", action: action)
             .accessibilityIdentifier("open-settings")
     }
 }
 
 private struct SettingsScreen: View {
     @Bindable var model: PreferencesModel
+    let workCountdown: WorkCountdownModel
+    @Binding var showingWork: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Button {
+                        showingWork = true
+                    } label: {
+                        HStack {
+                            Label("上下班倒计时", systemImage: "briefcase")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .accessibilityIdentifier("open-work-countdown")
+                }
                 Section("外观模式") {
                     ForEach(AppearanceMode.allCases) { mode in
                         Button {
@@ -164,9 +203,12 @@ private struct SettingsScreen: View {
                     Text("根据当前功能与事件主题调整应用配色。")
                 }
             }
-            .navigationTitle("外观设置")
+            .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
+            .navigationDestination(isPresented: $showingWork) {
+                WorkCountdownSettingsScreen(model: workCountdown, automaticColor: model.automaticColor)
+            }
         }
     }
 }

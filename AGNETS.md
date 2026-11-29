@@ -17,6 +17,10 @@
 
 ## 当前状态
 
+2026-11-29 新增上下班倒计时锁屏小组件和实时活动。班次、午休、工作日及特殊日期通过 App Group 共享。WidgetKit 预排班次切换，SwiftUI 的原生计时和日期进度独立于主 App 进程。实时活动在单次八小时到期后由系统收起灵动岛，锁屏小组件继续提供倒计时。
+
+- WSL 通过 30 项 Foundation XCTest。Xcode CI 对源码 `9f7fbc4` 通过 40 项 iOS 测试，生成包含扩展的模拟器包和未签名设备归档。实体 iPhone 的签名安装、上滑退出、重启及长时间锁屏仍待验证。[CI 运行](https://github.com/loliruru/countdown-ios/actions/runs/46246893191) · [构建产物](https://github.com/loliruru/countdown-ios/actions/runs/46246893191/artifacts/15304608934) · [真机验证清单](README.md#锁屏倒计时与灵动岛)
+
 2026-11-28 已实现四个原生 Tab、倒计时详情和表盘、模型和仓储、图片导入、项目与全局主题、共享 Xcode scheme、AppIcon 及 GitHub Actions。
 
 - 宿主为 Windows，本地用 WSL 上的 Swift 6.2.3 执行了 21 个 Foundation XCTest，全部通过。Swift 全文件语法解析通过。Xcode 工程 OpenStep 格式与文件引用、共享 scheme、图标尺寸和格式、隐私清单、工作流 YAML、各 Bash 步骤和模拟器选择逻辑已作本地校验。

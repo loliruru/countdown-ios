@@ -40,6 +40,12 @@ struct WorkCountdownSettingsScreen: View {
             specialDays
             Section {
                 switchRow("自动锁屏倒计时", isOn: $draft.widgetEnabled, identifier: "work-widget-enabled")
+                if draft.widgetEnabled, let message = widgetSharingMessage {
+                    Label(message, systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("work-widget-sharing-message")
+                }
                 switchRow("实时活动与灵动岛", isOn: $draft.activityEnabled, identifier: "work-activity-enabled")
                 if draft.activityEnabled, let message = model.activityMessage {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
@@ -119,6 +125,14 @@ struct WorkCountdownSettingsScreen: View {
 
     private var palette: DesignPalette {
         DesignPalette(dark: colorScheme == .dark, tone: .lens, automatic: automaticColor)
+    }
+
+    private var widgetSharingMessage: String? {
+        switch model.sharingStatus {
+        case .unavailable: "班表可保存在 App 内。此安装未获得共享容器权限，锁屏小组件暂时无法同步班表。"
+        case .failed: "班表可保存在 App 内。锁屏小组件暂未同步，重新打开 App 时会重试。"
+        case .unchanged, .published: nil
+        }
     }
 
     private func switchRow(_ title: String, isOn: Binding<Bool>, identifier: String) -> some View {

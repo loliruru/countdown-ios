@@ -7,8 +7,9 @@ import WidgetKit
 final class WorkCountdownModel {
     private(set) var settings: WorkScheduleSettings
     private(set) var activityMessage: String?
+    private(set) var sharingStatus: WorkCountdownPersistence.SharingResult
 
-    private let storage: WorkCountdownStorage
+    private let persistence: WorkCountdownPersistence
     private let defaults: UserDefaults
     private let isTest: Bool
     private var isActive = false
@@ -19,26 +20,31 @@ final class WorkCountdownModel {
     init(defaults: UserDefaults, testID: String?) {
         isTest = testID != nil
         if let testID {
-            storage = WorkCountdownStorage(file: FileManager.default.temporaryDirectory
-                .appendingPathComponent("work-schedule-\(testID).json"))
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("work-schedule-\(testID).json")
+            persistence = WorkCountdownPersistence(local: WorkCountdownStorage(file: file),
+                                                    shared: WorkCountdownStorage(file: nil))
         } else {
-            storage = WorkCountdownStorage()
+            let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            let file = directory?.appendingPathComponent("work-schedule.json")
+            persistence = WorkCountdownPersistence(local: WorkCountdownStorage(file: file), shared: .shared)
         }
         self.defaults = defaults
-        settings = (try? storage.load()) ?? WorkScheduleSettings()
+        settings = persistence.load()
+        sharingStatus = persistence.shared.file == nil ? .unavailable : .unchanged
     }
 
     func save(_ updated: WorkScheduleSettings) async throws {
-        guard updated != settings else { return }
-        try storage.save(updated)
+        guard updated != settings else {
+            synchronizeWidgetSettings()
+            return
+        }
+        try persistence.local.save(updated)
         let old = settings
         settings = updated
         if old.activityEnabled != updated.activityEnabled {
             defaults.removeObject(forKey: Self.lastShiftKey)
         }
-        var previousWidgetSettings = old
-        previousWidgetSettings.activityEnabled = updated.activityEnabled
-        if previousWidgetSettings != updated { reloadWidget() }
+        synchronizeWidgetSettings()
         syncActivity()
         await syncTask?.value
     }
@@ -46,6 +52,7 @@ final class WorkCountdownModel {
     func setActive(_ active: Bool) {
         isActive = active
         guard active else { return }
+        synchronizeWidgetSettings()
         clockChanged(onlyIfZoneChanged: true)
     }
 
@@ -57,8 +64,13 @@ final class WorkCountdownModel {
     }
 
     private func reloadWidget() {
-        guard !isTest else { return }
+        guard !isTest, persistence.shared.file != nil else { return }
         WidgetCenter.shared.reloadTimelines(ofKind: WorkCountdownStorage.widgetKind)
+    }
+
+    private func synchronizeWidgetSettings() {
+        sharingStatus = persistence.synchronize()
+        if sharingStatus == .published { reloadWidget() }
     }
 
     private func syncActivity() {
@@ -136,7 +148,7 @@ final class WorkCountdownModel {
             return
         }
         if !retained && defaults.object(forKey: Self.lastShiftKey) as? Date == target.start {
-            activityMessage = "本班次的实时活动已结束。仍可在锁屏小组件查看倒计时。"
+            activityMessage = "本班次的实时活动已结束。"
             return
         }
 
@@ -158,7 +170,7 @@ final class WorkCountdownModel {
             }
             activityMessage = current == nil ? "已安排下一个班次的实时活动。" : "本班次的实时活动正在显示。"
         } catch {
-            activityMessage = "iOS 暂时无法开启实时活动。锁屏小组件仍可使用。"
+            activityMessage = "iOS 暂时无法开启实时活动。"
         }
     }
 

@@ -98,6 +98,8 @@ jobs:
           test -x "$widget/CountdownWidgets"
           test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")" = true
           test "$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")" = com.apple.widgetkit-extension
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$app/Info.plist")" = group.com.countdownstudio.countdown
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$widget/Info.plist")" = group.com.countdownstudio.countdown
           ditto -c -k --keepParent "$app" build/Countdown-simulator.zip
 
       - name: Archive unsigned device build
@@ -109,7 +111,10 @@ jobs:
             2>&1 | tee build/logs/device-archive.log
           app="build/Countdown-unsigned.xcarchive/Products/Applications/Countdown.app"
           test -x "$app/Countdown"
-          test -x "$app/PlugIns/CountdownWidgets.appex/CountdownWidgets"
+          widget="$app/PlugIns/CountdownWidgets.appex"
+          test -x "$widget/CountdownWidgets"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$app/Info.plist")" = group.com.countdownstudio.countdown
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$widget/Info.plist")" = group.com.countdownstudio.countdown
           test ! -f "$app/embedded.mobileprovision"
           xcrun vtool -show-build "$app/Countdown" | tee build/logs/device-binary.log
           grep -Eiq 'platform[[:space:]]+ios[[:space:]]*$' build/logs/device-binary.log

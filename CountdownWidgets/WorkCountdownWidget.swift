@@ -51,7 +51,7 @@ private struct WorkCountdownProvider: TimelineProvider {
             return
         }
         let now = Date.now
-        let settings = try? WorkCountdownStorage().load()
+        let settings = try? WorkCountdownStorage.shared.load()
         let content: WorkCountdownEntry.Content
         if let settings {
             content = settings.widgetEnabled ? .schedule(WorkSchedule(settings: settings).phase(at: now)) : .disabled
@@ -66,7 +66,7 @@ private struct WorkCountdownProvider: TimelineProvider {
     }
 
     private func loadTimeline(at now: Date, family: WidgetFamily) -> Timeline<WorkCountdownEntry> {
-        guard let settings = try? WorkCountdownStorage().load() else {
+        guard let settings = try? WorkCountdownStorage.shared.load() else {
             return Timeline(entries: [WorkCountdownEntry(date: now, content: .unavailable)],
                             policy: .after(now.addingTimeInterval(30 * 60)))
         }

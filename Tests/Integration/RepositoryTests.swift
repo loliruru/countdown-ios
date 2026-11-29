@@ -7,6 +7,58 @@ final class RepositoryTests: XCTestCase {
     private let instant = Date(timeIntervalSince1970: 1_799_000_000)
     private let zoneID = "Asia/Singapore"
 
+    func testWorkSettingsRecoverFromUnavailableSharedContainer() throws {
+        let directory = try temp()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let local = WorkCountdownStorage(file: directory.appendingPathComponent("local/work-schedule.json"))
+        let shared = WorkCountdownStorage(file: directory.appendingPathComponent("group/work-schedule.json"))
+        let unavailable = WorkCountdownPersistence(local: local, shared: WorkCountdownStorage(file: nil))
+        var updated = WorkScheduleSettings()
+        updated.lunchStart = LocalTime(hour: 11, minute: 40)
+        try local.save(updated)
+        XCTAssertEqual(unavailable.synchronize(), .unavailable)
+        XCTAssertEqual(unavailable.load(), updated)
+
+        try shared.save(WorkScheduleSettings())
+        let recovered = WorkCountdownPersistence(local: local, shared: shared)
+        XCTAssertEqual(recovered.load(), updated)
+        XCTAssertEqual(recovered.synchronize(), .published)
+        XCTAssertEqual(try shared.read(), updated)
+        XCTAssertEqual(recovered.synchronize(), .unchanged)
+    }
+
+    func testWorkSettingsMigrateFromSharedContainer() throws {
+        let directory = try temp()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let local = WorkCountdownStorage(file: directory.appendingPathComponent("local.json"))
+        let shared = WorkCountdownStorage(file: directory.appendingPathComponent("group.json"))
+        let persistence = WorkCountdownPersistence(local: local, shared: shared)
+        var legacy = WorkScheduleSettings()
+        legacy.overrides[CivilDate(year: 2026, month: 12, day: 25)] = .holiday
+        try shared.save(legacy)
+
+        XCTAssertEqual(persistence.load(), legacy)
+        XCTAssertEqual(persistence.synchronize(), .unchanged)
+        XCTAssertEqual(try local.read(), legacy)
+        XCTAssertEqual(try shared.read(), legacy)
+    }
+
+    func testWorkSettingsRemainSavedAfterSharedWriteFailure() throws {
+        let directory = try temp()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let local = WorkCountdownStorage(file: directory.appendingPathComponent("local.json"))
+        let blockedDirectory = directory.appendingPathComponent("group")
+        try Data([1]).write(to: blockedDirectory)
+        let shared = WorkCountdownStorage(file: blockedDirectory.appendingPathComponent("work-schedule.json"))
+        let persistence = WorkCountdownPersistence(local: local, shared: shared)
+        var updated = WorkScheduleSettings()
+        updated.deductLunch = false
+        try local.save(updated)
+
+        XCTAssertEqual(persistence.synchronize(), .failed)
+        XCTAssertEqual(persistence.load(), updated)
+    }
+
     func testEventsRoundTripAcrossContainerReopenWithOrderAndSelection() async throws {
         let directory = try temp()
         defer { try? FileManager.default.removeItem(at: directory) }

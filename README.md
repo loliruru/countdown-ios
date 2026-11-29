@@ -50,7 +50,7 @@ GitHub Actions 在 macOS Runner 的 iOS 26 模拟器执行时间核心、集成�
 ## 在 iPhone 安装开发版本
 
 1. 在 Mac 上使用带 iOS 26 SDK 的 Xcode 打开 `Countdown.xcodeproj`。
-2. 在 **Xcode → Settings → Accounts** 登录 Apple 账户。为 `Countdown` 和 `CountdownWidgets` 两个 target 启用自动签名，选择同一个 Team，并在 App Groups 中配好 `group.com.countdownstudio.countdown`。若需使用自己的标识，给扩展使用主 App Bundle Identifier 的子标识，并同步修改两份 entitlements 及 `WorkCountdownStorage.appGroup`。
+2. 在 **Xcode → Settings → Accounts** 登录 Apple 账户。为 `Countdown` 和 `CountdownWidgets` 两个 target 启用自动签名，选择同一个 Team，并为两个 App ID 注册同一个 App Group。工程级构建设置 `COUNTDOWN_APP_GROUP` 默认是 `group.com.countdownstudio.countdown`，同时用于两个 target 的运行时配置和 entitlements。若改用自己的组，更新这一构建设置。若更换主 App 的 Bundle Identifier，扩展也应使用它的子标识。
 3. 连接并解锁 iPhone，按提示信任 Mac。若 Xcode 要求，在 iPhone 的 **设置 → 隐私与安全性 → 开发者模式** 启用并按系统提示重启。
 4. 在 Xcode 选择 `Countdown` scheme 和已连接 iPhone，按 **⌘R** 构建、签名并安装。
 
@@ -59,6 +59,8 @@ GitHub Actions 在 macOS Runner 的 iOS 26 模拟器执行时间核心、集成�
 ## 锁屏倒计时与灵动岛
 
 在 App 的 **设置 → 上下班倒计时** 编辑工作安排，然后在 iPhone 锁屏编辑界面添加「上下班倒计时」。默认班次为设备当前时区的周一至周五 09:00–18:00，扣除 12:00–13:00 午休。节假日和补班按日期逐一配置并覆盖每周规则。跨午夜班次按上班当天判断，午休仅扣除与班次重叠的时间。
+
+班表先保存在 App 内，再同步到共享容器。如果 iOS 未向 App 提供共享容器，设置页会提示小组件无法同步，已保存的班表仍可在 App 内恢复。App 再次进入前台时会尝试同步。
 
 | 内容 | 由谁更新 |
 | --- | --- |

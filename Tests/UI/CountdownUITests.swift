@@ -109,7 +109,7 @@ final class CountdownUITests: XCTestCase {
     }
 
     @MainActor
-    func testWorkCountdownSettingsPersistAcrossRelaunch() {
+    func testWorkCountdownSettingsPersistAcrossRelaunchWithoutSharedContainer() {
         let app = launch()
         openWorkSettings(in: app)
         let lunch = app.switches["work-deduct-lunch"]

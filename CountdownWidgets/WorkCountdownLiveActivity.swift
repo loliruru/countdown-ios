@@ -5,8 +5,7 @@ import WidgetKit
 struct WorkCountdownLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkActivityAttributes.self) { context in
-            WorkActivityPresentation(context: context)
-                .lockScreen
+            WorkActivityLockCard(presentation: WorkActivityPresentation(context: context))
                 .activityBackgroundTint(.clear)
                 .widgetURL(WorkCountdownStorage.settingsURL)
         } dynamicIsland: { context in
@@ -81,10 +80,6 @@ private struct WorkActivityPresentation {
     }
 
     var islandAccent: Color { Color(red: 1, green: 0.76, blue: 0.57) }
-
-    var lockScreen: some View {
-        WorkActivityLockCard(presentation: self)
-    }
 
     @ViewBuilder var compact: some View {
         switch status {

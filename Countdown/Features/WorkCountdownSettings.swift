@@ -50,7 +50,7 @@ struct WorkCountdownSettingsScreen: View {
                         .accessibilityIdentifier("work-widget-sharing-message")
                 }
                 if draft.widgetEnabled {
-                    Button("复制锁屏班表代码", systemImage: "doc.on.doc") {
+                    Button("复制备用班表代码", systemImage: "doc.on.doc") {
                         copyWidgetSchedule()
                     }
                     .accessibilityIdentifier("copy-work-widget-schedule")

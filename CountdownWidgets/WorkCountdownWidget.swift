@@ -37,6 +37,7 @@ struct WorkWidgetConfiguration: WidgetConfigurationIntent {
 
 private struct WorkCountdownEntry: TimelineEntry {
     enum Content {
+        case placeholder
         case schedule(WorkCountdownPhase)
         case disabled
         case needsSchedule(WorkWidgetScheduleIssue)
@@ -48,6 +49,10 @@ private struct WorkCountdownEntry: TimelineEntry {
 
 private struct WorkCountdownProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> WorkCountdownEntry {
+        WorkCountdownEntry(date: .now, content: .placeholder)
+    }
+
+    private func galleryPreview() -> WorkCountdownEntry {
         let now = Date.now
         let start = now.addingTimeInterval(-3 * 3_600)
         let end = start.addingTimeInterval(9 * 3_600)
@@ -59,7 +64,7 @@ private struct WorkCountdownProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: WorkWidgetConfiguration, in context: Context) async -> WorkCountdownEntry {
-        if context.isPreview { return placeholder(in: context) }
+        if context.isPreview { return galleryPreview() }
         let resolution = WorkWidgetSchedule.resolve(code: configuration.scheduleCode, shared: .shared)
         return entry(at: .now, resolution: resolution)
     }
@@ -98,19 +103,31 @@ private struct WorkCountdownProvider: AppIntentTimelineProvider {
 
 private struct WorkCountdownWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.redactionReasons) private var redactionReasons
     let entry: WorkCountdownEntry
 
     var body: some View {
-        switch entry.content {
-        case .schedule(let phase):
-            switch family {
-            case .accessoryInline: inline(phase)
-            case .accessoryCircular: circle(phase)
-            default: rectangle(phase)
+        if redactionReasons.contains(.privacy) {
+            status("班表已隐藏", symbol: "lock").unredacted()
+        } else if redactionReasons.contains(.placeholder) || redactionReasons.contains(.invalidated) {
+            placeholder
+        } else {
+            switch entry.content {
+            case .placeholder: placeholder
+            case .schedule(let phase):
+                switch family {
+                case .accessoryInline: inline(phase)
+                case .accessoryCircular: circle(phase)
+                default: rectangle(phase)
+                }
+            case .disabled: status("倒计时已关闭", symbol: "clock.badge.xmark")
+            case .needsSchedule(let issue): setup(issue)
             }
-        case .disabled: status("倒计时已关闭", symbol: "clock.badge.xmark")
-        case .needsSchedule(let issue): setup(issue)
         }
+    }
+
+    private var placeholder: some View {
+        status("上下班倒计时", symbol: "briefcase").unredacted()
     }
 
     @ViewBuilder private func setup(_ issue: WorkWidgetScheduleIssue) -> some View {

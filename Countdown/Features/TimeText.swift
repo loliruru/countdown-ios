@@ -54,6 +54,20 @@ enum TimeText {
         return fraction.formatted(.percent.precision(.fractionLength(fraction < 0.01 ? 2 : 1)))
     }
 
+    static func lensPercentage(_ value: Double, kind: LensKind, locale: Locale) -> String {
+        let digits: Int
+        switch kind {
+        case .day, .week: digits = 2
+        case .month: digits = 3
+        case .year, .lunarYear: digits = 4
+        case .work: digits = 1
+        case .custom: return percentage(value)
+        }
+        let fraction = min(1, max(0, value))
+        return fraction.formatted(.percent.locale(locale).precision(.fractionLength(digits))
+            .rounded(rule: .toNearestOrAwayFromZero))
+    }
+
     static func parts(_ parts: TimeParts, style: DisplayStyle) -> String {
         let clock = "\(parts.hours)小时 \(parts.minutes)分钟 \(parts.seconds)秒"
         switch style {

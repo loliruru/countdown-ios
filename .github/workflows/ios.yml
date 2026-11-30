@@ -98,6 +98,10 @@ jobs:
           if [[ -d build/Countdown-tests.xcresult ]]; then
             xcrun xcresulttool get test-results summary --path build/Countdown-tests.xcresult \
               > build/logs/test-summary.json || echo "Test summary unavailable"
+            xcrun xcresulttool export attachments --path build/Countdown-tests.xcresult \
+              --output-path build/logs/lens-ui \
+              --test-id 'CountdownUITests/testLensRefreshKeepsCardLayoutStable()' \
+              || echo "Lens UI attachments unavailable"
           fi
 
       - name: Package simulator app

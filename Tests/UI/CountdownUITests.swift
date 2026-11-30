@@ -109,6 +109,53 @@ final class CountdownUITests: XCTestCase {
     }
 
     @MainActor
+    func testLensRefreshKeepsCardLayoutStable() {
+        let app = launch(liveLens: true)
+        let tab = app.tabBars.buttons["时间透镜"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+
+        let card = app.descendants(matching: .any)["selected-lens"].firstMatch
+        let percentage = app.descendants(matching: .any)["featured-lens-percentage"].firstMatch
+        let row = app.buttons.matching(identifier: "lens-row").firstMatch
+        XCTAssertTrue(percentage.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Live Lens"].firstMatch.exists)
+
+        let cardFrame = card.frame
+        let percentageFrame = percentage.frame
+        let rowFrame = row.frame
+        XCTAssertFalse(cardFrame.isEmpty)
+        XCTAssertFalse(percentageFrame.isEmpty)
+        XCTAssertFalse(rowFrame.isEmpty)
+        XCTAssertTrue(percentage.label.range(of: #"^[0-9]\.[0-9]%$"#, options: .regularExpression) != nil,
+                      percentage.label)
+        let before = XCTAttachment(screenshot: app.screenshot())
+        before.name = "Lens before 10 percent"
+        before.lifetime = .keepAlways
+        add(before)
+
+        for _ in 0..<3 {
+            let previous = percentage.label
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", previous),
+                                                    object: percentage)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 3), .completed, previous)
+        }
+
+        let crossedTen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", #"1[0-9]\.[0-9]%"#),
+                                                    object: percentage)
+        XCTAssertEqual(XCTWaiter.wait(for: [crossedTen], timeout: 25), .completed, percentage.label)
+        XCTAssertEqual(card.frame, cardFrame)
+        XCTAssertEqual(percentage.frame, percentageFrame)
+        XCTAssertEqual(row.frame, rowFrame)
+
+        let after = XCTAttachment(screenshot: app.screenshot())
+        after.name = "Lens after 10 percent"
+        after.lifetime = .keepAlways
+        add(after)
+    }
+
+    @MainActor
     func testWorkCountdownSettingsPersistAcrossRelaunchWithoutSharedContainer() {
         let app = launch()
         openWorkSettings(in: app)
@@ -148,10 +195,14 @@ final class CountdownUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(liveLens: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["COUNTDOWN_UI_TEST_ID"] = UUID().uuidString
+        if liveLens {
+            app.launchEnvironment["COUNTDOWN_UI_TEST_LIVE_LENS"] = "1"
+            app.launchArguments += ["-AppleLocale", "en_US"]
+        }
         app.launch()
         return app
     }

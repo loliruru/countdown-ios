@@ -28,34 +28,24 @@ struct LensScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @SceneStorage("scroll.lenses") private var scrollID: String?
-    @State private var now = Date()
     @State private var presentation: LensPresentation?
     @State private var deleting: Lens?
 
     private var palette: DesignPalette { DesignPalette(dark: scheme == .dark, tone: .lens, automatic: automaticColor) }
 
     var body: some View {
-        let rows = model.visibleReadings(at: now)
-        let selected = rows.first { $0.id == model.state.selected } ?? rows.first
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if let selected {
-                        featured(selected)
-                            .id(selected.id)
-                            .transition(.opacity)
-                        overview(rows, current: selected.id)
-                    } else {
-                        EmptyPanel(symbol: "circle.lefthalf.filled", title: "暂无可见透镜",
-                                   text: "可以从管理中重新显示透镜，或创建自己的时间区间。",
-                                   accent: palette.accent, actionTitle: "管理透镜") { presentation = .manager }
-                            .modifier(SurfaceCard(palette: palette))
+                if active && presentation == nil {
+                    let seconds = floor(model.services.engine.now.timeIntervalSinceReferenceDate)
+                    let start = Date(timeIntervalSinceReferenceDate: seconds)
+                    TimelineView(.periodic(from: start, by: 1)) { _ in
+                        cards(at: model.services.engine.now)
                     }
+                    .id(revision)
+                } else {
+                    cards(at: model.services.engine.now)
                 }
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: selected?.id)
-                .padding(.horizontal, 20)
-                .padding(.top, 9)
-                .padding(.bottom, 20)
             }
             .scrollPosition(id: $scrollID, anchor: .top)
             .background { CanvasBackground(palette: palette) }
@@ -74,10 +64,6 @@ struct LensScreen: View {
         }
         .tint(palette.accent)
         .task { await model.load() }
-        .task(id: TickKey(active: active && presentation == nil, revision: revision, rows: model.state.rows)) {
-            guard active, presentation == nil else { return }
-            await refreshProgress()
-        }
         .sheet(item: $presentation) { sheet in
             switch sheet {
             case .manager:
@@ -99,37 +85,26 @@ struct LensScreen: View {
         }
     }
 
-    private struct TickKey: Equatable {
-        let active: Bool
-        let revision: Int
-        let rows: [Lens]
-    }
-
-    private func refreshProgress() async {
-        let engine = model.services.engine
-        while !Task.isCancelled {
-            now = engine.now
-            var delay = 30.0
-            for lens in model.state.rows where lens.isVisible {
-                if let progress = try? engine.lensProgress(lens, at: now), let window = progress.window {
-                    for edge in [window.start, window.end] where edge > now {
-                        delay = min(delay, edge.timeIntervalSince(now))
-                    }
-                }
-                if lens.kind == .work, let zone = try? engine.zone(lens.zoneID) {
-                    if let end = try? engine.period(.day, in: zone, at: now).end, end > now {
-                        delay = min(delay, end.timeIntervalSince(now))
-                    }
-                    // A completed overnight shift can still be the active reference before the next shift begins.
-                    let today = engine.civilDate(now, in: zone)
-                    if let start = try? engine.wallDate(today, lens.workStart, in: zone), start > now {
-                        delay = min(delay, start.timeIntervalSince(now))
-                    }
-                }
+    private func cards(at now: Date) -> some View {
+        let rows = model.visibleReadings(at: now)
+        let selected = rows.first { $0.id == model.state.selected } ?? rows.first
+        return VStack(alignment: .leading, spacing: 22) {
+            if let selected {
+                featured(selected)
+                    .id(selected.id)
+                    .transition(.opacity)
+                overview(rows, current: selected.id)
+            } else {
+                EmptyPanel(symbol: "circle.lefthalf.filled", title: "暂无可见透镜",
+                           text: "可以从管理中重新显示透镜，或创建自己的时间区间。",
+                           accent: palette.accent, actionTitle: "管理透镜") { presentation = .manager }
+                    .modifier(SurfaceCard(palette: palette))
             }
-            do { try await Task.sleep(for: .seconds(max(0.05, delay))) }
-            catch { return }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: selected?.id)
+        .padding(.horizontal, 20)
+        .padding(.top, 9)
+        .padding(.bottom, 20)
     }
 
     private func featured(_ item: LensReading) -> some View {
@@ -146,10 +121,9 @@ struct LensScreen: View {
                     Spacer(minLength: 0)
                 }
                 if let progress = item.progress {
-                    Text(TimeText.percentage(progress.fraction))
-                        .font(.system(.largeTitle, design: .rounded, weight: .regular).monospacedDigit())
-                        .contentTransition(reduceMotion ? .identity : .numericText(value: progress.fraction))
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: progress.fraction)
+                    LensPercentage(fraction: progress.fraction, kind: item.lens.kind, alignment: .leading)
+                        .font(.system(.largeTitle, design: .rounded, weight: .regular))
+                        .accessibilityIdentifier("featured-lens-percentage")
                     LensBar(value: progress.fraction, tone: .white, height: 7)
                     LensSummary(progress: progress, color: .white.opacity(0.9))
                     if let window = progress.window {
@@ -165,6 +139,7 @@ struct LensScreen: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("selected-lens")
     }
 
@@ -197,8 +172,8 @@ struct LensScreen: View {
                         .foregroundStyle(palette.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let progress = item.progress {
-                        Text(TimeText.percentage(progress.fraction))
-                            .font(.footnote.monospacedDigit().weight(.semibold))
+                        LensPercentage(fraction: progress.fraction, kind: item.lens.kind, alignment: .trailing)
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(palette.accent)
                     }
                     if selected {
@@ -243,6 +218,31 @@ struct LensScreen: View {
     }
 }
 
+private struct LensPercentage: View {
+    let fraction: Double
+    let kind: LensKind
+    let alignment: Alignment
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let label = TimeText.lensPercentage(fraction, kind: kind, locale: locale)
+        // Custom lenses retain the legacy format, which only shows decimals between 0% and 100%.
+        let widthSample = TimeText.lensPercentage(kind == .custom ? 0.9999 : 1, kind: kind, locale: locale)
+        ZStack(alignment: alignment) {
+            Text(widthSample).hidden().accessibilityHidden(true)
+            Text(label)
+                .contentTransition(reduceMotion ? .identity : .opacity)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: label)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+    }
+}
+
 private struct LensBar: View {
     let value: Double
     let tone: Color
@@ -257,7 +257,7 @@ private struct LensBar: View {
                 }
         }
         .frame(height: height)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.32), value: value)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: value)
         .accessibilityHidden(true)
     }
 }

@@ -22,6 +22,7 @@
 		CD2600000000000000000027 /* ViewModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000026 /* ViewModels.swift */; };
 		CD2600000000000000000029 /* TimeEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000028 /* TimeEngineTests.swift */; };
 		CD260000000000000000002D /* RepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000002C /* RepositoryTests.swift */; };
+		CD260000000000000000008B /* LensPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000008A /* LensPresentationTests.swift */; };
 		CD2600000000000000000030 /* CountdownUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD260000000000000000002F /* CountdownUITests.swift */; };
 		CD2600000000000000000033 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000032 /* Assets.xcassets */; };
 		CD2600000000000000000035 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CD2600000000000000000034 /* PrivacyInfo.xcprivacy */; };
@@ -98,6 +99,7 @@
 		CD2600000000000000000026 /* ViewModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ViewModels.swift"; sourceTree = "<group>"; };
 		CD2600000000000000000028 /* TimeEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TimeEngineTests.swift"; sourceTree = "<group>"; };
 		CD260000000000000000002C /* RepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RepositoryTests.swift"; sourceTree = "<group>"; };
+		CD260000000000000000008A /* LensPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LensPresentationTests.swift"; sourceTree = "<group>"; };
 		CD260000000000000000002F /* CountdownUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CountdownUITests.swift"; sourceTree = "<group>"; };
 		CD2600000000000000000032 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		CD2600000000000000000034 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
@@ -236,6 +238,7 @@
 			isa = PBXGroup;
 			children = (
 				CD260000000000000000002C /* RepositoryTests.swift */,
+				CD260000000000000000008A /* LensPresentationTests.swift */,
 			);
 			path = "Integration";
 			sourceTree = "<group>";
@@ -466,6 +469,7 @@
 				CD2600000000000000000029 /* TimeEngineTests.swift in Sources */,
 				CD2600000000000000000089 /* WorkScheduleTests.swift in Sources */,
 				CD260000000000000000002D /* RepositoryTests.swift in Sources */,
+				CD260000000000000000008B /* LensPresentationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -46,6 +46,16 @@ struct AppServices: Sendable {
         let store = try CountdownStore.open(at: location.appendingPathComponent("Countdown.store"))
         let photos = ImageVault(directory: location.appendingPathComponent("Media", isDirectory: true))
         try await store.prepare(zoneID: engine.deviceZone.identifier, now: engine.now)
+        #if DEBUG
+        if testID != nil, ProcessInfo.processInfo.environment["COUNTDOWN_UI_TEST_LIVE_LENS"] == "1" {
+            let now = engine.now
+            let lens = Lens(kind: .custom, title: "Live Lens", start: now.addingTimeInterval(-4),
+                            end: now.addingTimeInterval(196), zoneID: engine.deviceZone.identifier,
+                            createdAt: now, updatedAt: now)
+            let saved = try await store.saveLens(lens, replacing: false, now: now, engine: engine)
+            _ = try await store.reorderLenses([lens.id] + saved.rows.filter { $0.id != lens.id }.map(\.id))
+        }
+        #endif
         if let references = try? await store.referencedPhotos() {
             await photos.pruneUnreferenced(keeping: references)
         }

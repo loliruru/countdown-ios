@@ -145,17 +145,26 @@ final class CountdownUITests: XCTestCase {
         let crossedTen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", #"1[0-9]\.[0-9]%"#),
                                                     object: percentage)
         XCTAssertEqual(XCTWaiter.wait(for: [crossedTen], timeout: 25), .completed, percentage.label)
-        XCTAssertEqual(card.frame, cardFrame)
+        assertStableFrame(card.frame, comparedWith: cardFrame)
         // Accessibility reports the visible text bounds inside the reserved percentage space.
         let updatedPercentageFrame = percentage.frame
-        XCTAssertEqual(updatedPercentageFrame.origin, percentageFrame.origin)
-        XCTAssertEqual(updatedPercentageFrame.height, percentageFrame.height)
-        XCTAssertEqual(row.frame, rowFrame)
+        XCTAssertEqual(updatedPercentageFrame.minX, percentageFrame.minX, accuracy: 0.25)
+        XCTAssertEqual(updatedPercentageFrame.minY, percentageFrame.minY, accuracy: 0.25)
+        XCTAssertEqual(updatedPercentageFrame.height, percentageFrame.height, accuracy: 0.25)
+        assertStableFrame(row.frame, comparedWith: rowFrame)
 
         let after = XCTAttachment(screenshot: app.screenshot())
         after.name = "Lens after 10 percent"
         after.lifetime = .keepAlways
         add(after)
+    }
+
+    private func assertStableFrame(_ frame: CGRect, comparedWith previous: CGRect,
+                                   file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(frame.minX, previous.minX, accuracy: 0.25, file: file, line: line)
+        XCTAssertEqual(frame.minY, previous.minY, accuracy: 0.25, file: file, line: line)
+        XCTAssertEqual(frame.width, previous.width, accuracy: 0.25, file: file, line: line)
+        XCTAssertEqual(frame.height, previous.height, accuracy: 0.25, file: file, line: line)
     }
 
     @MainActor

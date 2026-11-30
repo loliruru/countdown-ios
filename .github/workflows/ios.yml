@@ -1,4 +1,4 @@
-name: Test Countdown Widget Auto Sync
+name: Build Countdown Device Archive
 
 on:
   workflow_dispatch:
@@ -7,29 +7,47 @@ permissions:
   contents: read
 
 jobs:
-  widget-tests:
+  archive:
     runs-on: macos-26
-    timeout-minutes: 18
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Run work schedule and storage test suites
+      - name: Archive and verify iPhone build
         shell: bash
         run: |
           mkdir -p build/logs
-          xcrun simctl list devices available --json > build/simulators.json
-          simulator="$(python3 scripts/select_simulator.py build/simulators.json | cut -d= -f2)"
-          xcodebuild test -project Countdown.xcodeproj -scheme Countdown \
-            -configuration Debug -destination "platform=iOS Simulator,id=$simulator" \
-            -derivedDataPath build/Simulator -resultBundlePath build/CountsWidget.xcresult \
-            -only-testing:CountdownTests/WorkScheduleTests -only-testing:CountdownTests/RepositoryTests \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee build/logs/widget-tests.log
-      - name: Upload focused test logs
+          xcodebuild archive -project Countdown.xcodeproj -scheme Countdown \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/Countdown-unsigned.xcarchive -derivedDataPath build/Device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build/logs/device-archive.log
+          app="build/Countdown-unsigned.xcarchive/Products/Applications/Countdown.app"
+          widget="$app/PlugIns/CountdownWidgets.appex"
+          test -x "$app/Countdown"
+          test -x "$widget/CountdownWidgets"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$app/Info.plist")" = group.com.countdownstudio.countdown
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$widget/Info.plist")" = group.com.countdownstudio.countdown
+          xcrun vtool -show-build "$app/Countdown" | tee build/logs/device-binary.log
+          grep -Eiq 'platform[[:space:]]+ios[[:space:]]*$' build/logs/device-binary.log
+          ditto -c -k --keepParent build/Countdown-unsigned.xcarchive build/Countdown-unsigned-xcarchive.zip
+          python3 scripts/package_device_ipa.py "$app" build/Countdown-resign.ipa 2>&1 | tee build/logs/device-ipa.log
+          (cd build && shasum -a 256 Countdown-unsigned-xcarchive.zip Countdown-resign.ipa > SHA256SUMS.txt)
+      - name: Upload verified archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: Countdown-iOS-builds
+          path: |
+            build/Countdown-unsigned-xcarchive.zip
+            build/Countdown-resign.ipa
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload archive log
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Countdown-widget-test-log
+          name: Countdown-build-evidence
           path: build/logs/
           retention-days: 14

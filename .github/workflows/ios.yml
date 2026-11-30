@@ -35,7 +35,7 @@ defaults:
 
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     env:
       DEVICE_APP_GROUP: ${{ inputs.app_group || 'group.com.countdownstudio.countdown' }}

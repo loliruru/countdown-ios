@@ -146,6 +146,22 @@ final class WorkScheduleTests: XCTestCase {
         XCTAssertEqual(shift.activityStaleDate(activatedAt: shift.start.addingTimeInterval(3_600)), shift.end)
     }
 
+    func testWidgetOnlyCountsDownDuringWork() throws {
+        let schedule = WorkSchedule(settings: WorkScheduleSettings(), zone: singapore)
+        let shift = try XCTUnwrap(schedule.shift(on: monday))
+        let before = schedule.phase(at: shift.start.addingTimeInterval(-1))
+        let after = schedule.phase(at: shift.end)
+        let sunday = try engine.addCivilDays(-1, to: monday)
+        let rest = schedule.phase(at: try engine.startOfDay(sunday, in: singapore))
+
+        XCTAssertNil(before.countdownEnd)
+        XCTAssertNil(after.countdownEnd)
+        XCTAssertNil(rest.countdownEnd)
+        XCTAssertEqual(before.nextStart, shift.start)
+        XCTAssertEqual(rest.nextStart, shift.start)
+        XCTAssertEqual(schedule.phase(at: shift.start).countdownEnd, shift.end)
+    }
+
     func testSettingsRoundTripPreservesOverridesAndOptions() throws {
         var settings = WorkScheduleSettings()
         settings.overrides[monday] = .holiday

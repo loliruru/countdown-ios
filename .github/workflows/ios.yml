@@ -119,7 +119,8 @@ jobs:
           xcrun vtool -show-build "$app/Countdown" | tee build/logs/device-binary.log
           grep -Eiq 'platform[[:space:]]+ios[[:space:]]*$' build/logs/device-binary.log
           ditto -c -k --keepParent build/Countdown-unsigned.xcarchive build/Countdown-unsigned-xcarchive.zip
-          (cd build && shasum -a 256 Countdown-simulator.zip Countdown-unsigned-xcarchive.zip > SHA256SUMS.txt)
+          python3 scripts/package_device_ipa.py "$app" build/Countdown-resign.ipa 2>&1 | tee build/logs/device-ipa.log
+          (cd build && shasum -a 256 Countdown-simulator.zip Countdown-unsigned-xcarchive.zip Countdown-resign.ipa > SHA256SUMS.txt)
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
@@ -128,6 +129,7 @@ jobs:
           path: |
             build/Countdown-simulator.zip
             build/Countdown-unsigned-xcarchive.zip
+            build/Countdown-resign.ipa
             build/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14

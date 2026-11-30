@@ -9,10 +9,11 @@ final class WorkCountdownModel {
     private(set) var activityMessage: String?
     private(set) var sharingStatus: WorkCountdownPersistence.SharingResult
 
-    private let persistence: WorkCountdownPersistence
+    @ObservationIgnored private var persistence: WorkCountdownPersistence
     private let defaults: UserDefaults
     private let isTest: Bool
     private var isActive = false
+    private var hasRefreshedSharedWidget = false
     private var syncTask: Task<Void, Never>?
     private var lastZone = TimeZone.current.identifier
     private static let lastShiftKey = "workCountdown.lastActivityShift"
@@ -35,7 +36,7 @@ final class WorkCountdownModel {
 
     func save(_ updated: WorkScheduleSettings) async throws {
         guard updated != settings else {
-            synchronizeWidgetSettings()
+            synchronizeWidgetSettings(refresh: true)
             return
         }
         try persistence.local.save(updated)
@@ -44,7 +45,7 @@ final class WorkCountdownModel {
         if old.activityEnabled != updated.activityEnabled {
             defaults.removeObject(forKey: Self.lastShiftKey)
         }
-        synchronizeWidgetSettings()
+        synchronizeWidgetSettings(refresh: true)
         syncActivity()
         await syncTask?.value
     }
@@ -64,13 +65,24 @@ final class WorkCountdownModel {
     }
 
     private func reloadWidget() {
-        guard !isTest, persistence.shared.file != nil else { return }
+        guard !isTest else { return }
         WidgetCenter.shared.reloadTimelines(ofKind: WorkCountdownStorage.widgetKind)
     }
 
-    private func synchronizeWidgetSettings() {
+    private func synchronizeWidgetSettings(refresh: Bool = false) {
+        if !isTest {
+            persistence = WorkCountdownPersistence(local: persistence.local, shared: .shared)
+        }
         sharingStatus = persistence.synchronize()
-        if sharingStatus == .published { reloadWidget() }
+        switch sharingStatus {
+        case .published, .unchanged:
+            if sharingStatus == .published || refresh || !hasRefreshedSharedWidget {
+                reloadWidget()
+                hasRefreshedSharedWidget = true
+            }
+        case .unavailable, .failed:
+            hasRefreshedSharedWidget = false
+        }
     }
 
     private func syncActivity() {

@@ -64,7 +64,7 @@ struct WorkPercent: View {
 extension WorkCountdownPhase {
     var title: String {
         switch self {
-        case .beforeWork: "距上班"
+        case .beforeWork: "未上班"
         case .working: "距下班"
         case .afterWork: "已下班"
         case .dayOff: "休息日"

@@ -22,16 +22,16 @@ private struct WorkCountdownWidget: Widget {
                 .widgetURL(WorkCountdownStorage.settingsURL)
         }
         .configurationDisplayName("上下班倒计时")
-        .description("查看上班或下班还有多久，以及扣除午休后的工作进度。")
+        .description("查看下班倒计时和扣除午休后的工作进度。")
         .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 }
 
 struct WorkWidgetConfiguration: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "上下班倒计时"
-    static let description: IntentDescription? = IntentDescription("留空时自动同步 App 的班表。也可粘贴从 App 复制的班表代码。")
+    static let description: IntentDescription? = IntentDescription("优先同步 App 的班表。也可粘贴备用班表代码。")
 
-    @Parameter(title: "班表代码", description: "可选。粘贴从 App 复制的班表代码，留空时启用自动同步。")
+    @Parameter(title: "班表代码", description: "可选。共享班表不可用时使用此代码。")
     var scheduleCode: String?
 }
 
@@ -136,16 +136,10 @@ private struct WorkCountdownWidgetView: View {
     }
 
     private func inline(_ phase: WorkCountdownPhase) -> some View {
-        let title = switch phase {
-        case .beforeWork: "上班"
-        case .working: "下班"
-        case .afterWork: "已下班 · 下次"
-        case .dayOff: "休息 · 下次"
-        }
-        return Group {
+        Group {
             if let end = phase.countdownEnd {
                 let timer = WorkTimer.text(from: entry.date, until: end)
-                Text("\(Image(systemName: phase.symbol)) \(title) \(timer)")
+                Text("\(Image(systemName: phase.symbol)) \(phase.title) \(timer)")
             } else {
                 Label(phase.title, systemImage: phase.symbol)
             }
@@ -174,21 +168,10 @@ private struct WorkCountdownWidgetView: View {
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                 }
             } else {
-                VStack(spacing: 3) {
-                    Image(systemName: phase.symbol)
-                        .font(.system(size: 16, weight: .semibold))
-                        .widgetAccentable()
-                        .accessibilityLabel(phase.title)
-                    if let end = phase.countdownEnd {
-                        Text(.currentDate, format: .timer(countingDownIn: entry.date..<end, maxFieldCount: 2))
-                            .font(.system(size: 9, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .multilineTextAlignment(.center)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
-                            .frame(width: 42)
-                    }
-                }
+                Image(systemName: phase.symbol)
+                    .font(.system(size: 19, weight: .semibold))
+                    .widgetAccentable()
+                    .accessibilityLabel(phase.title)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -212,15 +195,13 @@ private struct WorkCountdownWidgetView: View {
                         .widgetAccentable()
                 }
             }
-            if let end = phase.countdownEnd {
-                WorkTimer(from: entry.date, until: end)
+            if case .working(let shift) = phase {
+                WorkTimer(from: entry.date, until: shift.end)
                     .font(.system(size: 23, weight: .semibold, design: .rounded))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if case .working(let shift) = phase {
-                    WorkProgressBar(shift: shift, tint: .primary).widgetAccentable()
-                } else {
-                    nextStart(phase, date: end)
-                }
+                WorkProgressBar(shift: shift, tint: .primary).widgetAccentable()
+            } else if let next = phase.nextStart {
+                nextStart(phase, date: next)
             } else {
                 Text("暂无下一班次").font(.system(size: 11)).foregroundStyle(.secondary)
             }
@@ -232,7 +213,8 @@ private struct WorkCountdownWidgetView: View {
         HStack(spacing: 4) {
             switch phase {
             case .afterWork, .dayOff: Text("下次上班")
-            default: EmptyView()
+            case .beforeWork: Text("上班时间")
+            case .working: EmptyView()
             }
             Text(date, format: .dateTime.weekday(.abbreviated).hour().minute())
         }

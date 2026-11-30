@@ -108,17 +108,22 @@ enum WorkWidgetSchedule: Equatable {
     case unavailable(WorkWidgetScheduleIssue)
 
     static func resolve(code: String?, shared: WorkCountdownStorage) -> Self {
-        if let code = code?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty {
-            guard let settings = WorkWidgetScheduleCode.decode(code) else { return .unavailable(.invalidCode) }
-            return .available(settings)
+        let issue: WorkWidgetScheduleIssue
+        if shared.file == nil {
+            issue = .noSharedContainer
+        } else {
+            do {
+                if let settings = try shared.read() { return .available(settings) }
+                issue = .notPublished
+            } catch {
+                issue = .readFailed
+            }
         }
 
-        guard shared.file != nil else { return .unavailable(.noSharedContainer) }
-        do {
-            guard let settings = try shared.read() else { return .unavailable(.notPublished) }
-            return .available(settings)
-        } catch {
-            return .unavailable(.readFailed)
+        guard let code = code?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty else {
+            return .unavailable(issue)
         }
+        guard let settings = WorkWidgetScheduleCode.decode(code) else { return .unavailable(.invalidCode) }
+        return .available(settings)
     }
 }

@@ -45,7 +45,7 @@ xcodebuild test -project Countdown.xcodeproj -scheme Countdown \
   -resultBundlePath build/Countdown-tests.xcresult
 ```
 
-GitHub Actions 在 macOS Runner 的 iOS 26 模拟器执行时间核心、集成及界面 XCTest，并生成设备归档。手动运行可选 `standalone_core` 以额外执行 macOS 上的 SwiftPM XCTest。构建成功时 `Countdown-iOS-builds` 包含模拟器 App ZIP、未签名设备归档 ZIP 和 SHA-256 摘要。`Countdown-build-evidence` 保存工具链、构建及测试日志和 XCTest 结果包。在仓库 **Actions → Build and Test Countdown for iOS** 可查看运行。
+GitHub Actions 在 macOS Runner 的 iOS 26 模拟器执行时间核心、集成及界面 XCTest，并生成设备归档。手动运行可选 `standalone_core` 以额外执行 macOS 上的 SwiftPM XCTest。构建成功时 `Countdown-iOS-builds` 包含模拟器 App ZIP、未签名设备归档 ZIP、待开发者重签的 IPA 和 SHA-256 摘要。`Countdown-build-evidence` 保存工具链、构建及测试日志和 XCTest 结果包。在仓库 **Actions → Build and Test Countdown for iOS** 可查看运行。
 
 ## 在 iPhone 安装开发版本
 
@@ -56,13 +56,17 @@ GitHub Actions 在 macOS Runner 的 iOS 26 模拟器执行时间核心、集成�
 
 模拟器 App 用于模拟器。CI 设备归档需适当的开发或分发签名和配置描述文件，方可安装在实体设备。
 
+待重签的 IPA 在主 App 和 Widget Extension 的临时签名中均保留了 `group.com.countdownstudio.countdown`。重签时使用同一 Team 为两个目标签名，保留该 App Group，并使用分别授权该组的描述文件。
+
 ## 锁屏倒计时与灵动岛
 
 在 App 的 **设置 → 上下班倒计时** 编辑工作安排，然后在 iPhone 锁屏编辑界面添加「上下班倒计时」。默认班次为设备当前时区的周一至周五 09:00–18:00，扣除 12:00–13:00 午休。节假日和补班按日期逐一配置并覆盖每周规则。跨午夜班次按上班当天判断，午休仅扣除与班次重叠的时间。
 
 班表先保存在 App 内，再同步到共享容器。如果 iOS 未向 App 提供共享容器，设置页会提示小组件无法同步，已保存的班表仍可在 App 内恢复。App 再次进入前台时会尝试同步。
 
-当小组件显示「需手动同步班表」时，在 App 的 **上下班倒计时 → 复制锁屏班表代码** 复制当前班表。进入 iPhone 锁屏的自定界面，点按已放入的「上下班倒计时」，将代码粘贴到 **班表代码**，然后完成编辑。旧组件若没有该字段，可重新添加。手动班表包含工作日、午休和特殊日期，由 WidgetKit 保存，App 退出后仍能计时。修改班表后请重新粘贴。清空代码即可启用 App Group 自动同步。
+App 保存班表后会请求 WidgetKit 刷新。有可读的共享班表时，小组件自动使用它，包括以前粘贴过班表代码的组件。工作中显示距下班的倒计时，上班前、下班后和休息日显示当前状态。矩形小组件也可显示下次上班的时间点。
+
+当小组件显示「需手动同步班表」时，在 App 的 **上下班倒计时 → 复制锁屏班表代码** 复制当前班表。进入 iPhone 锁屏的自定界面，点按已放入的「上下班倒计时」，将代码粘贴到 **班表代码**，然后完成编辑。旧组件若没有该字段，可重新添加。共享班表不可用时，WidgetKit 会使用该备用班表，手动模式下修改班表后需要重新粘贴。
 
 | 内容 | 由谁更新 |
 | --- | --- |

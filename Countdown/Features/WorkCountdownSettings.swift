@@ -65,7 +65,7 @@ struct WorkCountdownSettingsScreen: View {
             } header: {
                 Text("锁屏与灵动岛")
             } footer: {
-                Text("在锁屏编辑界面添加「上下班倒计时」。手动同步时，点按小组件并粘贴班表代码。修改班表后需要重新粘贴。实时活动可在 App 前台开启，或在下次上班时由 iOS 提醒并开启，单次最长 8 小时。")
+                Text("在锁屏编辑界面添加「上下班倒计时」。小组件优先同步 App 班表。共享容器不可用时，可在小组件中粘贴备用班表代码。实时活动可在 App 前台开启，或在下次上班时由 iOS 提醒并开启，单次最长 8 小时。")
             }
             if let issue = draft.validationIssue {
                 Text(issue).font(.footnote).foregroundStyle(.red)

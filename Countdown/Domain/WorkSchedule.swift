@@ -74,10 +74,15 @@ enum WorkCountdownPhase: Equatable, Sendable {
     case dayOff(next: WorkShift?)
 
     var countdownEnd: Date? {
+        if case .working(let shift) = self { return shift.end }
+        return nil
+    }
+
+    var nextStart: Date? {
         switch self {
         case .beforeWork(let shift): shift.start
-        case .working(let shift): shift.end
         case .afterWork(let next), .dayOff(let next): next?.start
+        case .working: nil
         }
     }
 }

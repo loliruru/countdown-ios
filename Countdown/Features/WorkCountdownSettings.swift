@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 struct WorkCountdownSettingsScreen: View {
     let model: WorkCountdownModel
@@ -8,6 +10,7 @@ struct WorkCountdownSettingsScreen: View {
     @State private var draft: WorkScheduleSettings
     @State private var editingDay: WorkDayEditor?
     @State private var saveError: String?
+    @State private var copyMessage: String?
     @State private var saving = false
 
     init(model: WorkCountdownModel, automaticColor: Bool) {
@@ -46,6 +49,15 @@ struct WorkCountdownSettingsScreen: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("work-widget-sharing-message")
                 }
+                if draft.widgetEnabled {
+                    Button("复制锁屏班表代码", systemImage: "doc.on.doc") {
+                        copyWidgetSchedule()
+                    }
+                    .accessibilityIdentifier("copy-work-widget-schedule")
+                    if let copyMessage {
+                        Text(copyMessage).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
                 switchRow("实时活动与灵动岛", isOn: $draft.activityEnabled, identifier: "work-activity-enabled")
                 if draft.activityEnabled, let message = model.activityMessage {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
@@ -53,13 +65,14 @@ struct WorkCountdownSettingsScreen: View {
             } header: {
                 Text("锁屏与灵动岛")
             } footer: {
-                Text("请在系统锁屏编辑界面添加「上下班倒计时」小组件。启用实时活动后，在 App 打开时会开启本班次的活动，或安排下次上班时由 iOS 提醒并开启。单次活动最长 8 小时。")
+                Text("在锁屏编辑界面添加「上下班倒计时」。手动同步时，点按小组件并粘贴班表代码。修改班表后需要重新粘贴。实时活动可在 App 前台开启，或在下次上班时由 iOS 提醒并开启，单次最长 8 小时。")
             }
             if let issue = draft.validationIssue {
                 Text(issue).font(.footnote).foregroundStyle(.red)
             }
         }
         .disabled(saving)
+        .onChange(of: draft) { copyMessage = nil }
         .navigationTitle("上下班倒计时")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -129,10 +142,19 @@ struct WorkCountdownSettingsScreen: View {
 
     private var widgetSharingMessage: String? {
         switch model.sharingStatus {
-        case .unavailable: "班表可保存在 App 内。此安装未获得共享容器权限，锁屏小组件暂时无法同步班表。"
-        case .failed: "班表可保存在 App 内。锁屏小组件暂未同步，重新打开 App 时会重试。"
+        case .unavailable: "共享容器不可用。可复制班表代码，在锁屏小组件中手动同步。"
+        case .failed: "自动同步未完成。重新打开 App 会重试，也可手动同步。"
         case .unchanged, .published: nil
         }
+    }
+
+    private func copyWidgetSchedule() {
+        guard let code = WorkWidgetScheduleCode.encode(draft) else {
+            copyMessage = "请检查班表设置后再复制。"
+            return
+        }
+        UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: code]], options: [.localOnly: true])
+        copyMessage = "已复制。请粘贴到小组件的「班表代码」。"
     }
 
     private func switchRow(_ title: String, isOn: Binding<Bool>, identifier: String) -> some View {

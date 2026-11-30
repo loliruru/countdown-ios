@@ -146,7 +146,10 @@ final class CountdownUITests: XCTestCase {
                                                     object: percentage)
         XCTAssertEqual(XCTWaiter.wait(for: [crossedTen], timeout: 25), .completed, percentage.label)
         XCTAssertEqual(card.frame, cardFrame)
-        XCTAssertEqual(percentage.frame, percentageFrame)
+        // Accessibility reports the visible text bounds inside the reserved percentage space.
+        let updatedPercentageFrame = percentage.frame
+        XCTAssertEqual(updatedPercentageFrame.origin, percentageFrame.origin)
+        XCTAssertEqual(updatedPercentageFrame.height, percentageFrame.height)
         XCTAssertEqual(row.frame, rowFrame)
 
         let after = XCTAttachment(screenshot: app.screenshot())

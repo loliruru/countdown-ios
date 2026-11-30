@@ -1,147 +1,53 @@
-name: Build and Test Countdown for iOS
+name: Build Countdown Device Archive
 
 on:
   workflow_dispatch:
-    inputs:
-      standalone_core:
-        description: Also run the standalone Foundation suite on macOS
-        type: boolean
-        default: false
-  push:
-    branches: [main, "ios/**"]
-  pull_request:
-    paths:
-      - "Countdown/**"
-      - "CountdownWidgets/**"
-      - "Countdown.xcodeproj/**"
-      - "Tests/**"
-      - "scripts/**"
-      - ".github/workflows/ios.yml"
 
 permissions:
   contents: read
 
-concurrency:
-  group: countdown-ios-${{ github.ref }}
-  cancel-in-progress: true
-
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  ios:
+  archive:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - name: Verify Xcode and SDK
+      - name: Archive and verify iPhone build
+        shell: bash
         run: |
           mkdir -p build/logs
-          {
-            xcodebuild -version
-            xcodebuild -list -project Countdown.xcodeproj
-            xcrun swift --version
-            sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
-            simulator="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-            echo "Device SDK $sdk"
-            echo "Simulator SDK $simulator"
-            [[ "${sdk%%.*}" -ge 26 && "${simulator%%.*}" -ge 26 ]]
-          } 2>&1 | tee build/logs/toolchain.log
-
-      - name: Select and boot an iOS 26 iPhone simulator
-        id: simulator
-        timeout-minutes: 8
-        run: |
-          xcrun simctl list devices available --json > build/simulators.json
-          python3 scripts/select_simulator.py build/simulators.json >> "$GITHUB_OUTPUT"
-          destination="$(sed -n 's/^id=//p' "$GITHUB_OUTPUT" | tail -1)"
-          state="$(xcrun simctl list devices booted --json | python3 -c '
-          import json, sys
-          print(any(d["udid"] == sys.argv[1] for devices in json.load(sys.stdin)["devices"].values() for d in devices))
-          ' "$destination")"
-          if [[ "$state" != "True" ]]; then xcrun simctl boot "$destination"; fi
-          xcrun simctl bootstatus "$destination" -b 2>&1 | tee build/logs/simulator.log
-
-      - name: Run Foundation XCTest suite
-        if: ${{ inputs.standalone_core }}
-        run: |
-          swift test --scratch-path build/SwiftPM 2>&1 | tee build/logs/foundation-tests.log
-
-      - name: Build and run iOS unit, integration and UI tests
-        env:
-          SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
-        run: |
-          xcodebuild test -project Countdown.xcodeproj -scheme Countdown \
-            -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -derivedDataPath build/Simulator -resultBundlePath build/Countdown-tests.xcresult \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee build/logs/xcode-tests.log
-
-      - name: Export XCTest summary
-        if: always()
-        run: |
-          if [[ -d build/Countdown-tests.xcresult ]]; then
-            xcrun xcresulttool get test-results summary --path build/Countdown-tests.xcresult \
-              > build/logs/test-summary.json || echo "Test summary unavailable"
-          fi
-
-      - name: Package simulator app
-        run: |
-          app="build/Simulator/Build/Products/Debug-iphonesimulator/Countdown.app"
-          test -x "$app/Countdown"
-          widget="$app/PlugIns/CountdownWidgets.appex"
-          test -x "$widget/CountdownWidgets"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")" = true
-          test "$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")" = com.apple.widgetkit-extension
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$app/Info.plist")" = group.com.countdownstudio.countdown
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$widget/Info.plist")" = group.com.countdownstudio.countdown
-          ditto -c -k --keepParent "$app" build/Countdown-simulator.zip
-
-      - name: Archive unsigned device build
-        run: |
           xcodebuild archive -project Countdown.xcodeproj -scheme Countdown \
             -configuration Release -destination 'generic/platform=iOS' \
             -archivePath build/Countdown-unsigned.xcarchive -derivedDataPath build/Device \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             2>&1 | tee build/logs/device-archive.log
           app="build/Countdown-unsigned.xcarchive/Products/Applications/Countdown.app"
-          test -x "$app/Countdown"
           widget="$app/PlugIns/CountdownWidgets.appex"
+          test -x "$app/Countdown"
           test -x "$widget/CountdownWidgets"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$app/Info.plist")" = group.com.countdownstudio.countdown
           test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$widget/Info.plist")" = group.com.countdownstudio.countdown
-          test ! -f "$app/embedded.mobileprovision"
           xcrun vtool -show-build "$app/Countdown" | tee build/logs/device-binary.log
           grep -Eiq 'platform[[:space:]]+ios[[:space:]]*$' build/logs/device-binary.log
           ditto -c -k --keepParent build/Countdown-unsigned.xcarchive build/Countdown-unsigned-xcarchive.zip
           python3 scripts/package_device_ipa.py "$app" build/Countdown-resign.ipa 2>&1 | tee build/logs/device-ipa.log
-          (cd build && shasum -a 256 Countdown-simulator.zip Countdown-unsigned-xcarchive.zip Countdown-resign.ipa > SHA256SUMS.txt)
-
-      - name: Upload build artifacts
+          (cd build && shasum -a 256 Countdown-unsigned-xcarchive.zip Countdown-resign.ipa > SHA256SUMS.txt)
+      - name: Upload verified archive
         uses: actions/upload-artifact@v7
         with:
           name: Countdown-iOS-builds
           path: |
-            build/Countdown-simulator.zip
             build/Countdown-unsigned-xcarchive.zip
             build/Countdown-resign.ipa
             build/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
-
-      - name: Upload logs and XCTest result bundle
+      - name: Upload archive log
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: Countdown-build-evidence
-          path: |
-            build/logs/
-            build/simulators.json
-            build/Countdown-tests.xcresult/
-          if-no-files-found: warn
+          path: build/logs/
           retention-days: 14

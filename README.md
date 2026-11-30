@@ -58,13 +58,14 @@ GitHub Actions 在 macOS Runner 的 iOS 26 模拟器执行时间核心、集成�
 
 待重签的 IPA 会保留两个目标的 App Group 声明。签名前，在 Apple Developer 后台为主 App `com.countdownstudio.countdown` 和扩展 `com.countdownstudio.countdown.widgets` 的显式 App ID 都开启 App Groups，分配同一个组，并为两个 App ID 分别重新生成真机描述文件。默认组是 `group.com.countdownstudio.countdown`。如果签名团队使用其他组，在 GitHub Actions 手动构建时填写 `app_group`。生成的主 App 和扩展会使用同一个组。
 
-使用同一 Team 的证书和各自的描述文件签署主 App 和扩展。安装前检查签名方交付的 IPA，可在 Windows 或 macOS 运行：
+使用同一 Team 的证书和各自的描述文件签署主 App 和扩展。可在 Windows 或 macOS 先检查两份描述文件，再检查签名方交付的 IPA。
 
 ```sh
+python scripts/check_device_app_group.py --profiles "<主 App 的描述文件>" "<扩展的描述文件>"
 python scripts/check_device_app_group.py "<已签名的 IPA 路径>"
 ```
 
-检查会报告哪个目标的签名或描述文件缺少 App Group，也会检查两个目标的组和 Team 是否一致。检查在本地执行。若旧包已装在手机上，保留相同的签名 Team 和 Bundle ID 并覆盖安装，打开 App 一次即可把原有班表发布到已获授权的共享容器。
+使用自定义 App Group 时，在检查描述文件的命令末尾传入 `--group "<App Group>"`。检查会报告 App ID、Team 或 App Group 不匹配的目标。检查在本地执行。若 iOS 接受覆盖安装，打开 App 一次即可把原有班表发布到已获授权的共享容器。
 
 ## 锁屏倒计时与灵动岛
 

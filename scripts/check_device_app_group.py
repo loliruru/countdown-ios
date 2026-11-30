@@ -1,4 +1,4 @@
-"""Check App Group configuration, signatures and profiles in a re-signed Countdown IPA."""
+"""Check App Group provisioning before signing, or inspect a re-signed Countdown IPA."""
 
 import argparse
 import base64
@@ -8,11 +8,14 @@ import struct
 import subprocess
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 
 GROUP_ENTITLEMENT = "com.apple.security.application-groups"
 TEAM_ENTITLEMENT = "com.apple.developer.team-identifier"
+DEFAULT_BUNDLE_ID = "com.countdownstudio.countdown"
+DEFAULT_GROUP = "group.com.countdownstudio.countdown"
 APP_PATH = "Payload/Countdown.app"
 WIDGET_PATH = f"{APP_PATH}/PlugIns/CountdownWidgets.appex"
 
@@ -85,6 +88,32 @@ def declares_group(entitlements, group):
     return isinstance(groups, list) and group in groups
 
 
+def check_profile(profile, bundle_id, group):
+    issues = []
+    allowed = profile.get("Entitlements", {})
+    if group and not declares_group(allowed, group):
+        issues.append(f"描述文件未授权 {group}")
+    app_id = allowed.get("application-identifier")
+    if not isinstance(app_id, str) or app_id.partition(".")[2] != bundle_id:
+        issues.append(f"描述文件 App ID 为 {app_id or '缺失'}，应对应 {bundle_id}")
+    if not allowed.get(TEAM_ENTITLEMENT):
+        issues.append("描述文件缺少 Team")
+    expires = profile.get("ExpirationDate")
+    if not isinstance(expires, datetime) or expires.replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc):
+        issues.append("描述文件已过期或缺少有效期")
+    return allowed, issues
+
+
+def check_profiles(app_profile, widget_profile, group):
+    app, app_issues = check_profile(app_profile, DEFAULT_BUNDLE_ID, group)
+    widget, widget_issues = check_profile(widget_profile, f"{DEFAULT_BUNDLE_ID}.widgets", group)
+    issues = [f"主 App：{issue}" for issue in app_issues]
+    issues.extend(f"小组件：{issue}" for issue in widget_issues)
+    if app.get(TEAM_ENTITLEMENT) != widget.get(TEAM_ENTITLEMENT):
+        issues.append("主 App 与小组件的描述文件来自不同的 Team")
+    return issues
+
+
 def check_bundle(package, path):
     info = plistlib.loads(package.read(f"{path}/Info.plist"))
     group = info.get("CountdownAppGroup")
@@ -110,17 +139,12 @@ def check_bundle(package, path):
     except (OSError, subprocess.CalledProcessError, plistlib.InvalidFileException):
         issues.append("无法解析 embedded.mobileprovision")
     else:
-        allowed = profile.get("Entitlements", {})
-        if group and not declares_group(allowed, group):
-            issues.append(f"描述文件未授权 {group}")
-        profile_id = allowed.get("application-identifier", "")
-        if not profile_id.endswith(f".{bundle_id}") or claims.get("application-identifier") != profile_id:
-            issues.append("描述文件、最终签名和 Bundle ID 未对应同一个 App ID")
+        allowed, profile_issues = check_profile(profile, bundle_id, group)
+        issues.extend(profile_issues)
+        if claims.get("application-identifier") != allowed.get("application-identifier"):
+            issues.append("最终签名的 App ID 与描述文件不一致")
         if not claims.get(TEAM_ENTITLEMENT) or claims.get(TEAM_ENTITLEMENT) != allowed.get(TEAM_ENTITLEMENT):
             issues.append("描述文件与最终签名的 Team 不一致")
-        expires = profile.get("ExpirationDate")
-        if not isinstance(expires, datetime) or expires.replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc):
-            issues.append("描述文件已过期或缺少有效期")
 
     return bundle_id, group, claims.get(TEAM_ENTITLEMENT), issues
 
@@ -143,18 +167,34 @@ def check_ipa(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("ipa", help="签名方最终用于安装的 IPA")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("ipa", nargs="?", help="签名方最终用于安装的 IPA")
+    mode.add_argument("--profiles", nargs=2, type=Path, metavar=("APP", "WIDGET"),
+                      help="签名前检查主 App 和小组件各自的 .mobileprovision")
+    parser.add_argument("--group", help="--profiles 模式下验证的 App Group")
     args = parser.parse_args()
+    if args.group is not None and not args.profiles:
+        parser.error("--group 需要与 --profiles 同用")
     try:
-        group, issues = check_ipa(args.ipa)
+        if args.profiles:
+            app, widget = args.profiles
+            group = args.group or DEFAULT_GROUP
+            issues = check_profiles(read_profile(app.read_bytes()), read_profile(widget.read_bytes()), group)
+            success = f"两个描述文件分别对应正确的目标，并授权 {group}"
+        else:
+            group, issues = check_ipa(args.ipa)
+            success = f"主 App 与小组件的签名和描述文件均声明同一个 App Group：{group}"
     except (OSError, BadZipFile, KeyError, ValueError, struct.error, plistlib.InvalidFileException) as error:
-        print(f"无法检查设备 IPA。{error}", file=sys.stderr)
+        print(f"无法检查签名产物。{error}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError:
+        print("无法解析 .mobileprovision，请使用签名方下载的原始描述文件。", file=sys.stderr)
         return 1
     if issues:
         for issue in issues:
             print(issue, file=sys.stderr)
         return 1
-    print(f"主 App 与小组件的签名和描述文件均声明同一个 App Group：{group}")
+    print(success)
     return 0
 
 

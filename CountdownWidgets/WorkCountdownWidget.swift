@@ -1,4 +1,3 @@
-import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -12,27 +11,18 @@ struct CountdownWidgets: WidgetBundle {
 
 private struct WorkCountdownWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(
+        StaticConfiguration(
             kind: WorkCountdownStorage.widgetKind,
-            intent: WorkWidgetConfiguration.self,
             provider: WorkCountdownProvider()
         ) { entry in
             WorkCountdownWidgetView(entry: entry)
                 .containerBackground(for: .widget) { AccessoryWidgetBackground() }
                 .widgetURL(WorkCountdownStorage.settingsURL)
         }
-        .configurationDisplayName("上下班倒计时")
+        .configurationDisplayName("上下班倒计时（自动）")
         .description("查看下班倒计时和扣除午休后的工作进度。")
         .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
-}
-
-struct WorkWidgetConfiguration: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "上下班倒计时"
-    static let description: IntentDescription? = IntentDescription("优先同步 App 的班表。也可粘贴备用班表代码。")
-
-    @Parameter(title: "班表代码", description: "可选。共享班表不可用时使用此代码。")
-    var scheduleCode: String?
 }
 
 private struct WorkCountdownEntry: TimelineEntry {
@@ -47,7 +37,7 @@ private struct WorkCountdownEntry: TimelineEntry {
     let content: Content
 }
 
-private struct WorkCountdownProvider: AppIntentTimelineProvider {
+private struct WorkCountdownProvider: TimelineProvider {
     func placeholder(in context: Context) -> WorkCountdownEntry {
         WorkCountdownEntry(date: .now, content: .placeholder)
     }
@@ -63,30 +53,40 @@ private struct WorkCountdownProvider: AppIntentTimelineProvider {
         return WorkCountdownEntry(date: now, content: .schedule(.working(shift)))
     }
 
-    func snapshot(for configuration: WorkWidgetConfiguration, in context: Context) async -> WorkCountdownEntry {
-        if context.isPreview { return galleryPreview() }
-        let resolution = WorkWidgetSchedule.resolve(code: configuration.scheduleCode, shared: .shared)
-        return entry(at: .now, resolution: resolution)
+    func getSnapshot(in context: Context, completion: @escaping @Sendable (WorkCountdownEntry) -> Void) {
+        if context.isPreview {
+            completion(galleryPreview())
+        } else {
+            completion(entry(at: .now, resolution: WorkWidgetSchedule.resolve(shared: .shared)))
+        }
     }
 
-    func timeline(for configuration: WorkWidgetConfiguration, in context: Context) async -> Timeline<WorkCountdownEntry> {
+    func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<WorkCountdownEntry>) -> Void) {
         let now = Date.now
-        let resolution = WorkWidgetSchedule.resolve(code: configuration.scheduleCode, shared: .shared)
+        let storage = WorkCountdownStorage.shared
+        let resolution = WorkWidgetSchedule.resolve(shared: storage)
         guard case .available(let settings) = resolution else {
             let retry = now.addingTimeInterval(30 * 60)
-            return Timeline(entries: [entry(at: now, resolution: resolution)],
-                            policy: resolution == .unavailable(.invalidCode) ? .never : .after(retry))
+            completion(Timeline(entries: [entry(at: now, resolution: resolution)], policy: .after(retry)))
+            return
         }
-        guard settings.widgetEnabled else {
-            return Timeline(entries: [WorkCountdownEntry(date: now, content: .disabled)], policy: .never)
+        let timeline: Timeline<WorkCountdownEntry>
+        if settings.widgetEnabled {
+            let limit = Calendar.current.date(byAdding: .day, value: 8, to: now) ?? now.addingTimeInterval(8 * 86_400)
+            let entries = WorkSchedule(settings: settings)
+                .timeline(from: now, until: limit, includesProgressSamples: context.family != .accessoryInline)
+                .map { WorkCountdownEntry(date: $0.date, content: .schedule($0.phase)) }
+            let reload = Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now.addingTimeInterval(7 * 86_400)
+            timeline = Timeline(entries: entries, policy: .after(reload))
+        } else {
+            timeline = Timeline(entries: [WorkCountdownEntry(date: now, content: .disabled)], policy: .never)
         }
 
-        let schedule = WorkSchedule(settings: settings)
-        let limit = Calendar.current.date(byAdding: .day, value: 8, to: now) ?? now.addingTimeInterval(8 * 86_400)
-        let entries = schedule.timeline(from: now, until: limit, includesProgressSamples: context.family != .accessoryInline)
-            .map { WorkCountdownEntry(date: $0.date, content: .schedule($0.phase)) }
-        let reload = Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now.addingTimeInterval(7 * 86_400)
-        return Timeline(entries: entries, policy: .after(reload))
+        if let buildNumber = WorkCountdownStorage.buildNumber {
+            let receipt = WorkWidgetTimelineReceipt(settings: settings, generatedAt: now, buildNumber: buildNumber)
+            try? storage.recordWidgetTimeline(receipt)
+        }
+        completion(timeline)
     }
 
     private func entry(at date: Date, resolution: WorkWidgetSchedule) -> WorkCountdownEntry {
@@ -127,23 +127,21 @@ private struct WorkCountdownWidgetView: View {
     }
 
     private var placeholder: some View {
-        status("上下班倒计时", symbol: "briefcase").unredacted()
+        status("等待班表载入", symbol: "clock").unredacted()
     }
 
     @ViewBuilder private func setup(_ issue: WorkWidgetScheduleIssue) -> some View {
-        let title = switch issue {
-        case .noSharedContainer: "需手动同步班表"
-        case .notPublished: "班表待同步"
-        case .readFailed: "无法读取班表"
-        case .invalidCode: "班表代码无效"
+        let (title, detail) = switch issue {
+        case .noSharedContainer: ("无法访问共享班表", "在 App 查看锁屏同步")
+        case .notPublished: ("班表待同步", "打开 App 同步班表")
+        case .readFailed: ("无法读取班表", "在 App 检查锁屏同步")
         }
         if family == .accessoryRectangular {
             VStack(alignment: .leading, spacing: 4) {
                 Label(title, systemImage: "calendar.badge.exclamationmark")
                     .font(.system(size: 12, weight: .semibold))
                     .widgetAccentable()
-                Text(issue == .notPublished ? "打开 App 同步班表" : "从 App 复制班表代码")
-                if issue != .notPublished { Text("编辑小组件并粘贴") }
+                Text(detail)
             }
             .font(.system(size: 10))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -185,10 +183,16 @@ private struct WorkCountdownWidgetView: View {
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                 }
             } else {
-                Image(systemName: phase.symbol)
-                    .font(.system(size: 19, weight: .semibold))
-                    .widgetAccentable()
-                    .accessibilityLabel(phase.title)
+                VStack(spacing: 3) {
+                    Image(systemName: phase.symbol)
+                        .font(.system(size: 17, weight: .semibold))
+                        .widgetAccentable()
+                        .accessibilityHidden(true)
+                    Text(phase.title)
+                        .font(.system(size: 10, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -204,7 +208,7 @@ private struct WorkCountdownWidgetView: View {
                     .widgetAccentable()
                     .accessibilityHidden(true)
                 Text(phase.title)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: phase.countdownEnd == nil ? 16 : 11, weight: .semibold))
                 Spacer(minLength: 2)
                 if case .working(let shift) = phase {
                     WorkPercent(shift: shift, snapshot: entry.date)
@@ -217,6 +221,8 @@ private struct WorkCountdownWidgetView: View {
                     .font(.system(size: 23, weight: .semibold, design: .rounded))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 WorkProgressBar(shift: shift, tint: .primary).widgetAccentable()
+            } else if case .afterWork = phase {
+                EmptyView()
             } else if let next = phase.nextStart {
                 nextStart(phase, date: next)
             } else {
@@ -229,9 +235,9 @@ private struct WorkCountdownWidgetView: View {
     private func nextStart(_ phase: WorkCountdownPhase, date: Date) -> some View {
         HStack(spacing: 4) {
             switch phase {
-            case .afterWork, .dayOff: Text("下次上班")
+            case .dayOff: Text("下次上班")
             case .beforeWork: Text("上班时间")
-            case .working: EmptyView()
+            case .afterWork, .working: EmptyView()
             }
             Text(date, format: .dateTime.weekday(.abbreviated).hour().minute())
         }
@@ -242,7 +248,13 @@ private struct WorkCountdownWidgetView: View {
 
     @ViewBuilder private func status(_ title: String, symbol: String) -> some View {
         if family == .accessoryCircular {
-            Image(systemName: symbol).font(.headline).accessibilityLabel(title)
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.headline).accessibilityHidden(true)
+                Text(title)
+                    .font(.system(size: 9, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
         } else {
             Label(title, systemImage: symbol).font(.caption2.weight(.semibold))
         }

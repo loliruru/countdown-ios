@@ -5,9 +5,15 @@ import WidgetKit
 
 @MainActor @Observable
 final class WorkCountdownModel {
+    enum WidgetPlacement {
+        case unknown, missing, legacy, automatic
+    }
+
     private(set) var settings: WorkScheduleSettings
     private(set) var activityMessage: String?
-    private(set) var sharingStatus: WorkCountdownPersistence.SharingResult
+    private(set) var sharingStatus: WorkCountdownPersistence.SharingResult?
+    private(set) var widgetPlacement: WidgetPlacement = .unknown
+    private(set) var widgetReceipt: WorkWidgetTimelineReceipt?
 
     @ObservationIgnored private var persistence: WorkCountdownPersistence
     private let defaults: UserDefaults
@@ -31,7 +37,6 @@ final class WorkCountdownModel {
         }
         self.defaults = defaults
         settings = persistence.load()
-        sharingStatus = persistence.shared.file == nil ? .unavailable : .unchanged
     }
 
     func save(_ updated: WorkScheduleSettings) async throws {
@@ -57,6 +62,23 @@ final class WorkCountdownModel {
         clockChanged(onlyIfZoneChanged: true)
     }
 
+    func checkWidgetSync(refresh: Bool = false) async {
+        guard !isTest else { return }
+        if refresh { synchronizeWidgetSettings(refresh: true) }
+        if let configurations = try? await WidgetCenter.shared.currentConfigurations() {
+            if configurations.contains(where: { $0.kind == WorkCountdownStorage.widgetKind }) {
+                widgetPlacement = .automatic
+            } else if configurations.contains(where: { $0.kind == WorkCountdownStorage.legacyWidgetKind }) {
+                widgetPlacement = .legacy
+            } else {
+                widgetPlacement = .missing
+            }
+        } else {
+            widgetPlacement = .unknown
+        }
+        widgetReceipt = persistence.shared.readWidgetTimelineReceipt()
+    }
+
     func clockChanged(onlyIfZoneChanged: Bool = false) {
         let zone = TimeZone.current.identifier
         if !onlyIfZoneChanged || lastZone != zone { reloadWidget() }
@@ -73,10 +95,11 @@ final class WorkCountdownModel {
         if !isTest {
             persistence = WorkCountdownPersistence(local: persistence.local, shared: .shared)
         }
-        sharingStatus = persistence.synchronize()
-        switch sharingStatus {
+        let result = persistence.synchronize()
+        sharingStatus = result
+        switch result {
         case .published, .unchanged:
-            if sharingStatus == .published || refresh || !hasRefreshedSharedWidget {
+            if result == .published || refresh || !hasRefreshedSharedWidget {
                 reloadWidget()
                 hasRefreshedSharedWidget = true
             }

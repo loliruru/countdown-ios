@@ -7,84 +7,75 @@ final class RepositoryTests: XCTestCase {
     private let instant = Date(timeIntervalSince1970: 1_799_000_000)
     private let zoneID = "Asia/Singapore"
 
-    func testWidgetUsesManualScheduleAtFourteenWithoutSharedContainer() throws {
-        var settings = WorkScheduleSettings()
-        settings.end = LocalTime(hour: 17, minute: 45)
-        settings.lunchStart = LocalTime(hour: 11, minute: 40)
-        settings.activityEnabled = true
-        let day = CivilDate(year: 2026, month: 11, day: 30)
-        let holiday = CivilDate(year: 2026, month: 12, day: 1)
-        settings.overrides[holiday] = .holiday
-        let code = try XCTUnwrap(WorkWidgetScheduleCode.encode(settings))
-        let missingGroup = WorkCountdownStorage(file: nil)
-        let resolution = WorkWidgetSchedule.resolve(code: " \n\(code)\n", shared: missingGroup)
-        guard case .available(let decoded) = resolution else { return XCTFail("Manual schedule must work independently") }
-        settings.activityEnabled = false
-        XCTAssertEqual(decoded, settings)
-
-        let engine = TimeEngine()
-        let zone = try engine.zone(zoneID)
-        let schedule = WorkSchedule(settings: decoded, zone: zone)
-        let now = try engine.wallDate(day, LocalTime(hour: 14, minute: 0), in: zone)
-        guard case .working(let shift) = schedule.phase(at: now) else { return XCTFail("14:00 must be working") }
-        XCTAssertEqual(shift.end.timeIntervalSince(now), 3 * 3_600 + 45 * 60)
-        XCTAssertEqual(shift.percent(at: now), 49)
-        XCTAssertNil(schedule.shift(on: holiday))
-    }
-
-    func testWidgetDistinguishesMissingContainerUnpublishedScheduleAndInvalidCode() throws {
+    func testWidgetDistinguishesMissingContainerUnpublishedScheduleAndReadFailure() throws {
         let directory = try temp()
         defer { try? FileManager.default.removeItem(at: directory) }
         let local = WorkCountdownStorage(file: directory.appendingPathComponent("local.json"))
         let sharedFile = directory.appendingPathComponent("group.json")
         let shared = WorkCountdownStorage(file: sharedFile)
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: nil, shared: WorkCountdownStorage(file: nil)),
+        XCTAssertEqual(WorkWidgetSchedule.resolve(shared: WorkCountdownStorage(file: nil)),
                        .unavailable(.noSharedContainer))
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: nil, shared: shared), .unavailable(.notPublished))
+        XCTAssertEqual(WorkWidgetSchedule.resolve(shared: shared), .unavailable(.notPublished))
 
         let persistence = WorkCountdownPersistence(local: local, shared: shared)
         XCTAssertEqual(persistence.synchronize(), .published)
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: " ", shared: shared), .available(WorkScheduleSettings()))
+        XCTAssertEqual(WorkWidgetSchedule.resolve(shared: shared), .available(WorkScheduleSettings()))
         XCTAssertEqual(persistence.synchronize(), .unchanged)
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: "CW1.invalid", shared: shared), .available(WorkScheduleSettings()))
-
-        var manual = WorkScheduleSettings()
-        manual.widgetEnabled = false
-        let code = try XCTUnwrap(WorkWidgetScheduleCode.encode(manual))
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: code, shared: shared), .available(WorkScheduleSettings()))
         try Data("broken".utf8).write(to: sharedFile)
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: nil, shared: shared), .unavailable(.readFailed))
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: code, shared: shared), .available(manual))
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: "CW1.invalid", shared: shared), .unavailable(.invalidCode))
+        XCTAssertEqual(WorkWidgetSchedule.resolve(shared: shared), .unavailable(.readFailed))
     }
 
-    func testWidgetAutomaticallyUsesRevisedAppScheduleOverPreviouslyPastedCode() throws {
+    func testWidgetAutomaticallyUsesRevisedAppSchedule() throws {
         let directory = try temp()
         defer { try? FileManager.default.removeItem(at: directory) }
         let local = WorkCountdownStorage(file: directory.appendingPathComponent("local.json"))
         let shared = WorkCountdownStorage(file: directory.appendingPathComponent("group.json"))
         let app = WorkCountdownPersistence(local: local, shared: shared)
-        let oldSchedule = WorkScheduleSettings()
-        let oldCode = try XCTUnwrap(WorkWidgetScheduleCode.encode(oldSchedule))
         let engine = TimeEngine()
         let zone = try engine.zone(zoneID)
         let day = CivilDate(year: 2026, month: 11, day: 30)
         let now = try engine.wallDate(day, LocalTime(hour: 14, minute: 0), in: zone)
-        var updated = oldSchedule
+        XCTAssertEqual(app.synchronize(), .published)
+        XCTAssertEqual(WorkWidgetSchedule.resolve(shared: shared), .available(WorkScheduleSettings()))
+        var updated = WorkScheduleSettings()
         updated.end = LocalTime(hour: 16, minute: 30)
+        updated.overrides[CivilDate(year: 2026, month: 12, day: 1)] = .holiday
         try local.save(updated)
         XCTAssertEqual(app.synchronize(), .published)
-        guard case .available(let published) = WorkWidgetSchedule.resolve(code: oldCode, shared: shared) else {
+        guard case .available(let published) = WorkWidgetSchedule.resolve(shared: shared) else {
             return XCTFail("Widget must read the App Group publication")
         }
         XCTAssertEqual(published, updated)
-        let countdownEnd = try XCTUnwrap(WorkSchedule(settings: published, zone: zone).phase(at: now).countdownEnd)
+        let schedule = WorkSchedule(settings: published, zone: zone)
+        let countdownEnd = try XCTUnwrap(schedule.phase(at: now).countdownEnd)
         XCTAssertEqual(countdownEnd.timeIntervalSince(now), 9_000)
+        guard case .afterWork = schedule.phase(at: countdownEnd) else { return XCTFail("Shift must finish at 16:30") }
 
         updated.widgetEnabled = false
         try local.save(updated)
         XCTAssertEqual(app.synchronize(), .published)
-        XCTAssertEqual(WorkWidgetSchedule.resolve(code: oldCode, shared: shared), .available(updated))
+        XCTAssertEqual(WorkWidgetSchedule.resolve(shared: shared), .available(updated))
+    }
+
+    func testPublishingScheduleDoesNotOverwriteWidgetTimelineReceipt() throws {
+        let directory = try temp()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let local = WorkCountdownStorage(file: directory.appendingPathComponent("local/work-schedule.json"))
+        let shared = WorkCountdownStorage(file: directory.appendingPathComponent("group/work-schedule.json"))
+        let app = WorkCountdownPersistence(local: local, shared: shared)
+        var settings = WorkScheduleSettings()
+        XCTAssertEqual(app.synchronize(), .published)
+        XCTAssertNil(shared.readWidgetTimelineReceipt())
+        let receipt = WorkWidgetTimelineReceipt(settings: settings, generatedAt: instant, buildNumber: "2")
+        try shared.recordWidgetTimeline(receipt)
+        XCTAssertEqual(shared.readWidgetTimelineReceipt(), receipt)
+
+        settings.end = LocalTime(hour: 16, minute: 30)
+        try local.save(settings)
+        XCTAssertEqual(app.synchronize(), .published)
+        XCTAssertEqual(WorkWidgetSchedule.resolve(shared: shared), .available(settings))
+        XCTAssertEqual(shared.readWidgetTimelineReceipt(), receipt)
+        XCTAssertNotEqual(shared.readWidgetTimelineReceipt()?.settings, settings)
     }
 
     func testWorkSettingsRecoverFromUnavailableSharedContainer() throws {

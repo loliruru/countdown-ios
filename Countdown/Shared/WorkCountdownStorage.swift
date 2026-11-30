@@ -1,8 +1,10 @@
 import Foundation
 
 struct WorkCountdownStorage {
-    static let widgetKind = "com.countdownstudio.countdown.work"
+    static let widgetKind = "com.countdownstudio.countdown.work.automatic"
+    static let legacyWidgetKind = "com.countdownstudio.countdown.work"
     static let settingsURL = URL(string: "countdownstudio://work-settings")!
+    static var buildNumber: String? { Bundle.main.infoDictionary?["CFBundleVersion"] as? String }
 
     let file: URL?
 
@@ -31,6 +33,21 @@ struct WorkCountdownStorage {
         let bytes = try JSONEncoder().encode(settings)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    private var receiptFile: URL? {
+        file?.deletingLastPathComponent().appendingPathComponent("widget-timeline-receipt.json")
+    }
+
+    func readWidgetTimelineReceipt() -> WorkWidgetTimelineReceipt? {
+        guard let receiptFile, let bytes = try? Data(contentsOf: receiptFile) else { return nil }
+        return try? JSONDecoder().decode(WorkWidgetTimelineReceipt.self, from: bytes)
+    }
+
+    func recordWidgetTimeline(_ receipt: WorkWidgetTimelineReceipt) throws {
+        guard let receiptFile else { throw StorageError.locationUnavailable }
+        let bytes = try JSONEncoder().encode(receipt)
+        try bytes.write(to: receiptFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     private enum StorageError: LocalizedError {
@@ -78,52 +95,27 @@ struct WorkCountdownPersistence {
     }
 }
 
-enum WorkWidgetScheduleCode {
-    private static let prefix = "CW1."
-    private static let maximumLength = 24_576
-
-    static func encode(_ settings: WorkScheduleSettings) -> String? {
-        var snapshot = settings
-        snapshot.activityEnabled = false
-        guard snapshot.validationIssue == nil, let data = try? JSONEncoder().encode(snapshot) else { return nil }
-        let code = prefix + data.base64EncodedString()
-        return code.utf8.count <= maximumLength ? code : nil
-    }
-
-    static func decode(_ code: String) -> WorkScheduleSettings? {
-        guard code.utf8.count <= maximumLength, code.hasPrefix(prefix),
-              let data = Data(base64Encoded: String(code.dropFirst(prefix.count))),
-              let settings = try? JSONDecoder().decode(WorkScheduleSettings.self, from: data),
-              settings.validationIssue == nil else { return nil }
-        return settings
-    }
+struct WorkWidgetTimelineReceipt: Codable, Equatable {
+    let settings: WorkScheduleSettings
+    let generatedAt: Date
+    let buildNumber: String
 }
 
 enum WorkWidgetScheduleIssue: Equatable {
-    case noSharedContainer, notPublished, readFailed, invalidCode
+    case noSharedContainer, notPublished, readFailed
 }
 
 enum WorkWidgetSchedule: Equatable {
     case available(WorkScheduleSettings)
     case unavailable(WorkWidgetScheduleIssue)
 
-    static func resolve(code: String?, shared: WorkCountdownStorage) -> Self {
-        let issue: WorkWidgetScheduleIssue
-        if shared.file == nil {
-            issue = .noSharedContainer
-        } else {
-            do {
-                if let settings = try shared.read() { return .available(settings) }
-                issue = .notPublished
-            } catch {
-                issue = .readFailed
-            }
+    static func resolve(shared: WorkCountdownStorage) -> Self {
+        guard shared.file != nil else { return .unavailable(.noSharedContainer) }
+        do {
+            guard let settings = try shared.read() else { return .unavailable(.notPublished) }
+            return .available(settings)
+        } catch {
+            return .unavailable(.readFailed)
         }
-
-        guard let code = code?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty else {
-            return .unavailable(issue)
-        }
-        guard let settings = WorkWidgetScheduleCode.decode(code) else { return .unavailable(.invalidCode) }
-        return .available(settings)
     }
 }

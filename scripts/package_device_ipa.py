@@ -46,6 +46,8 @@ def package(app_source, output):
         widget = app / "PlugIns" / "CountdownWidgets.appex"
         app_info = read_plist(app / "Info.plist")
         widget_info = read_plist(widget / "Info.plist")
+        if app_info["CFBundleVersion"] != widget_info["CFBundleVersion"]:
+            raise ValueError("The app and widget must use the same build number")
         group = app_info["CountdownAppGroup"]
         if not re.fullmatch(r"group\.[A-Za-z0-9.-]+", group) or group != widget_info["CountdownAppGroup"]:
             raise ValueError("The app and widget must use the same valid App Group")

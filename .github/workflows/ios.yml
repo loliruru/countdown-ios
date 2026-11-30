@@ -35,9 +35,10 @@ defaults:
 
 jobs:
   ios:
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 45
     env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       DEVICE_APP_GROUP: ${{ inputs.app_group || 'group.com.countdownstudio.countdown' }}
     steps:
       - name: Check out source

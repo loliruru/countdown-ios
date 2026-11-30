@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -11,7 +12,11 @@ struct CountdownWidgets: WidgetBundle {
 
 private struct WorkCountdownWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WorkCountdownStorage.widgetKind, provider: WorkCountdownProvider()) { entry in
+        AppIntentConfiguration(
+            kind: WorkCountdownStorage.widgetKind,
+            intent: WorkWidgetConfiguration.self,
+            provider: WorkCountdownProvider()
+        ) { entry in
             WorkCountdownWidgetView(entry: entry)
                 .containerBackground(for: .widget) { AccessoryWidgetBackground() }
                 .widgetURL(WorkCountdownStorage.settingsURL)
@@ -22,18 +27,26 @@ private struct WorkCountdownWidget: Widget {
     }
 }
 
+struct WorkWidgetConfiguration: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "上下班倒计时"
+    static let description: IntentDescription? = IntentDescription("留空时自动同步 App 的班表。也可粘贴从 App 复制的班表代码。")
+
+    @Parameter(title: "班表代码", description: "可选。粘贴从 App 复制的班表代码，留空时启用自动同步。")
+    var scheduleCode: String?
+}
+
 private struct WorkCountdownEntry: TimelineEntry {
     enum Content {
         case schedule(WorkCountdownPhase)
         case disabled
-        case unavailable
+        case needsSchedule(WorkWidgetScheduleIssue)
     }
 
     let date: Date
     let content: Content
 }
 
-private struct WorkCountdownProvider: TimelineProvider {
+private struct WorkCountdownProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> WorkCountdownEntry {
         let now = Date.now
         let start = now.addingTimeInterval(-3 * 3_600)
@@ -45,30 +58,19 @@ private struct WorkCountdownProvider: TimelineProvider {
         return WorkCountdownEntry(date: now, content: .schedule(.working(shift)))
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (WorkCountdownEntry) -> Void) {
-        if context.isPreview {
-            completion(placeholder(in: context))
-            return
-        }
+    func snapshot(for configuration: WorkWidgetConfiguration, in context: Context) async -> WorkCountdownEntry {
+        if context.isPreview { return placeholder(in: context) }
+        let resolution = WorkWidgetSchedule.resolve(code: configuration.scheduleCode, shared: .shared)
+        return entry(at: .now, resolution: resolution)
+    }
+
+    func timeline(for configuration: WorkWidgetConfiguration, in context: Context) async -> Timeline<WorkCountdownEntry> {
         let now = Date.now
-        let settings = try? WorkCountdownStorage.shared.load()
-        let content: WorkCountdownEntry.Content
-        if let settings {
-            content = settings.widgetEnabled ? .schedule(WorkSchedule(settings: settings).phase(at: now)) : .disabled
-        } else {
-            content = .unavailable
-        }
-        completion(WorkCountdownEntry(date: now, content: content))
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<WorkCountdownEntry>) -> Void) {
-        completion(loadTimeline(at: .now, family: context.family))
-    }
-
-    private func loadTimeline(at now: Date, family: WidgetFamily) -> Timeline<WorkCountdownEntry> {
-        guard let settings = try? WorkCountdownStorage.shared.load() else {
-            return Timeline(entries: [WorkCountdownEntry(date: now, content: .unavailable)],
-                            policy: .after(now.addingTimeInterval(30 * 60)))
+        let resolution = WorkWidgetSchedule.resolve(code: configuration.scheduleCode, shared: .shared)
+        guard case .available(let settings) = resolution else {
+            let retry = now.addingTimeInterval(30 * 60)
+            return Timeline(entries: [entry(at: now, resolution: resolution)],
+                            policy: resolution == .unavailable(.invalidCode) ? .never : .after(retry))
         }
         guard settings.widgetEnabled else {
             return Timeline(entries: [WorkCountdownEntry(date: now, content: .disabled)], policy: .never)
@@ -76,10 +78,21 @@ private struct WorkCountdownProvider: TimelineProvider {
 
         let schedule = WorkSchedule(settings: settings)
         let limit = Calendar.current.date(byAdding: .day, value: 8, to: now) ?? now.addingTimeInterval(8 * 86_400)
-        let entries = schedule.timeline(from: now, until: limit, includesProgressSamples: family != .accessoryInline)
+        let entries = schedule.timeline(from: now, until: limit, includesProgressSamples: context.family != .accessoryInline)
             .map { WorkCountdownEntry(date: $0.date, content: .schedule($0.phase)) }
         let reload = Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now.addingTimeInterval(7 * 86_400)
         return Timeline(entries: entries, policy: .after(reload))
+    }
+
+    private func entry(at date: Date, resolution: WorkWidgetSchedule) -> WorkCountdownEntry {
+        let content: WorkCountdownEntry.Content
+        switch resolution {
+        case .available(let settings):
+            content = settings.widgetEnabled ? .schedule(WorkSchedule(settings: settings).phase(at: date)) : .disabled
+        case .unavailable(let issue):
+            content = .needsSchedule(issue)
+        }
+        return WorkCountdownEntry(date: date, content: content)
     }
 }
 
@@ -96,7 +109,29 @@ private struct WorkCountdownWidgetView: View {
             default: rectangle(phase)
             }
         case .disabled: status("倒计时已关闭", symbol: "clock.badge.xmark")
-        case .unavailable: status("工作安排暂不可用", symbol: "calendar.badge.exclamationmark")
+        case .needsSchedule(let issue): setup(issue)
+        }
+    }
+
+    @ViewBuilder private func setup(_ issue: WorkWidgetScheduleIssue) -> some View {
+        let title = switch issue {
+        case .noSharedContainer: "需手动同步班表"
+        case .notPublished: "班表待同步"
+        case .readFailed: "无法读取班表"
+        case .invalidCode: "班表代码无效"
+        }
+        if family == .accessoryRectangular {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(title, systemImage: "calendar.badge.exclamationmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .widgetAccentable()
+                Text(issue == .notPublished ? "打开 App 同步班表" : "从 App 复制班表代码")
+                if issue != .notPublished { Text("编辑小组件并粘贴") }
+            }
+            .font(.system(size: 10))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        } else {
+            status(title, symbol: "calendar.badge.exclamationmark")
         }
     }
 

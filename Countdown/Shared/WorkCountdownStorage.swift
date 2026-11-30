@@ -25,10 +25,6 @@ struct WorkCountdownStorage {
         return settings
     }
 
-    func load() throws -> WorkScheduleSettings {
-        try read() ?? WorkScheduleSettings()
-    }
-
     func save(_ settings: WorkScheduleSettings) throws {
         guard let file else { throw StorageError.locationUnavailable }
         guard settings.validationIssue == nil else { throw StorageError.invalidSchedule }
@@ -72,10 +68,57 @@ struct WorkCountdownPersistence {
             if let legacySettings = try shared.read() {
                 // Earlier versions saved their settings exclusively in the App Group.
                 try local.save(legacySettings)
+                return .unchanged
             }
-            return .unchanged
+            try shared.save(WorkScheduleSettings())
+            return .published
         } catch {
             return .failed
+        }
+    }
+}
+
+enum WorkWidgetScheduleCode {
+    private static let prefix = "CW1."
+    private static let maximumLength = 24_576
+
+    static func encode(_ settings: WorkScheduleSettings) -> String? {
+        var snapshot = settings
+        snapshot.activityEnabled = false
+        guard snapshot.validationIssue == nil, let data = try? JSONEncoder().encode(snapshot) else { return nil }
+        let code = prefix + data.base64EncodedString()
+        return code.utf8.count <= maximumLength ? code : nil
+    }
+
+    static func decode(_ code: String) -> WorkScheduleSettings? {
+        guard code.utf8.count <= maximumLength, code.hasPrefix(prefix),
+              let data = Data(base64Encoded: String(code.dropFirst(prefix.count))),
+              let settings = try? JSONDecoder().decode(WorkScheduleSettings.self, from: data),
+              settings.validationIssue == nil else { return nil }
+        return settings
+    }
+}
+
+enum WorkWidgetScheduleIssue: Equatable {
+    case noSharedContainer, notPublished, readFailed, invalidCode
+}
+
+enum WorkWidgetSchedule: Equatable {
+    case available(WorkScheduleSettings)
+    case unavailable(WorkWidgetScheduleIssue)
+
+    static func resolve(code: String?, shared: WorkCountdownStorage) -> Self {
+        if let code = code?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty {
+            guard let settings = WorkWidgetScheduleCode.decode(code) else { return .unavailable(.invalidCode) }
+            return .available(settings)
+        }
+
+        guard shared.file != nil else { return .unavailable(.noSharedContainer) }
+        do {
+            guard let settings = try shared.read() else { return .unavailable(.notPublished) }
+            return .available(settings)
+        } catch {
+            return .unavailable(.readFailed)
         }
     }
 }

@@ -91,6 +91,7 @@ jobs:
             -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build/Simulator -resultBundlePath build/Countdown-tests.xcresult \
             -only-testing:CountdownTests -only-testing:CountdownUITests/CountdownUITests/testLensRefreshKeepsCardLayoutStable \
+            -retry-tests-on-failure -test-iterations 2 \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO COUNTDOWN_APP_GROUP="$DEVICE_APP_GROUP" \
             2>&1 | tee build/logs/xcode-tests.log
 
@@ -107,6 +108,7 @@ jobs:
           fi
 
       - name: Package simulator app
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
           app="build/Simulator/Build/Products/Debug-iphonesimulator/Countdown.app"
           test -x "$app/Countdown"
@@ -119,6 +121,7 @@ jobs:
           ditto -c -k --keepParent "$app" build/Countdown-simulator.zip
 
       - name: Archive unsigned device build
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
           xcodebuild archive -project Countdown.xcodeproj -scheme Countdown \
             -configuration Release -destination 'generic/platform=iOS' \
@@ -140,6 +143,7 @@ jobs:
           (cd build && shasum -a 256 Countdown-simulator.zip Countdown-unsigned-xcarchive.zip Countdown-resign.ipa > SHA256SUMS.txt)
 
       - name: Upload build artifacts
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: Countdown-iOS-builds

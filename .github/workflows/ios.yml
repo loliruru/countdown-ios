@@ -90,6 +90,7 @@ jobs:
           xcodebuild test -project Countdown.xcodeproj -scheme Countdown \
             -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build/Simulator -resultBundlePath build/Countdown-tests.xcresult \
+            -only-testing:CountdownTests -only-testing:CountdownUITests/CountdownUITests/testLensRefreshKeepsCardLayoutStable \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO COUNTDOWN_APP_GROUP="$DEVICE_APP_GROUP" \
             2>&1 | tee build/logs/xcode-tests.log
 

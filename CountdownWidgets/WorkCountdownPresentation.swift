@@ -14,7 +14,8 @@ struct WorkTimer: View {
     }
 
     static func text(from: Date, until: Date) -> Text {
-        Text(timerInterval: min(from, until)...until, pauseTime: until, countsDown: true, showsHours: true)
+        guard from < until else { return Text(verbatim: "0:00") }
+        return Text(.currentDate, format: .timer(countingDownIn: from..<until, maxPrecision: .seconds(1)))
     }
 }
 
@@ -49,15 +50,15 @@ struct WorkProgressBar: View {
 struct WorkPercent: View {
     let shift: WorkShift
     let snapshot: Date
+    @Environment(\.locale) private var locale
 
     var body: some View {
-        TimelineView(.everyMinute) { context in
-            let value = shift.percent(at: max(snapshot, context.date))
-            Text(Double(value) / 100, format: .percent.precision(.fractionLength(0)))
-                .monospacedDigit()
-                .accessibilityLabel("工作进度")
-                .accessibilityValue(Text(Double(value) / 100, format: .percent.precision(.fractionLength(0))))
-        }
+        let label = WorkShift.percentage(shift.fraction(at: snapshot), locale: locale)
+        Text(label)
+            .monospacedDigit()
+            .lineLimit(1)
+            .accessibilityLabel("工作进度")
+            .accessibilityValue(Text(label))
     }
 }
 

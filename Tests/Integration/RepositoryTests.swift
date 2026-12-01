@@ -40,8 +40,9 @@ final class RepositoryTests: XCTestCase {
         var updated = WorkScheduleSettings()
         updated.end = LocalTime(hour: 16, minute: 30)
         updated.overrides[CivilDate(year: 2026, month: 12, day: 1)] = .holiday
-        try local.save(updated)
-        XCTAssertEqual(app.synchronize(), .published)
+        updated.lensInactiveWork = .hide
+        XCTAssertEqual(app.synchronize(settings: updated), .published)
+        XCTAssertEqual(try local.read(), updated)
         guard case .available(let published) = WorkWidgetSchedule.resolve(shared: shared) else {
             return XCTFail("Widget must read the App Group publication")
         }
@@ -49,6 +50,10 @@ final class RepositoryTests: XCTestCase {
         let schedule = WorkSchedule(settings: published, zone: zone)
         let countdownEnd = try XCTUnwrap(schedule.phase(at: now).countdownEnd)
         XCTAssertEqual(countdownEnd.timeIntervalSince(now), 9_000)
+        let lens = try XCTUnwrap(Lens.defaults(zoneID: zoneID, now: now, inactiveWork: .show).first { $0.kind == .work })
+        let lensProgress = try engine.lensProgress(lens, at: now, workSchedule: WorkSchedule(settings: app.load(), zone: zone))
+        XCTAssertEqual(lensProgress.window?.end, countdownEnd)
+        XCTAssertEqual(lensProgress.fraction, try schedule.phase(at: now).progress(at: now).fraction)
         guard case .afterWork = schedule.phase(at: countdownEnd) else { return XCTFail("Shift must finish at 16:30") }
 
         updated.widgetEnabled = false

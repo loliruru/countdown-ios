@@ -24,7 +24,7 @@ final class WorkCountdownModel {
     private var lastZone = TimeZone.current.identifier
     private static let lastShiftKey = "workCountdown.lastActivityShift"
 
-    init(defaults: UserDefaults, testID: String?) {
+    init(defaults: UserDefaults, testID: String?, legacyWorkLens: Lens?) {
         isTest = testID != nil
         if let testID {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("work-schedule-\(testID).json")
@@ -36,7 +36,7 @@ final class WorkCountdownModel {
             persistence = WorkCountdownPersistence(local: WorkCountdownStorage(file: file), shared: .shared)
         }
         self.defaults = defaults
-        settings = persistence.load()
+        settings = persistence.load().mergingLegacyLens(legacyWorkLens)
     }
 
     func save(_ updated: WorkScheduleSettings) async throws {
@@ -95,7 +95,7 @@ final class WorkCountdownModel {
         if !isTest {
             persistence = WorkCountdownPersistence(local: persistence.local, shared: .shared)
         }
-        let result = persistence.synchronize()
+        let result = persistence.synchronize(settings: settings)
         sharingStatus = result
         switch result {
         case .published, .unchanged:

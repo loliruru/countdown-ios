@@ -35,6 +35,7 @@ struct AppServices: Sendable {
     let engine: TimeEngine
     let store: CountdownStore
     let photos: ImageVault
+    let legacyWorkLens: Lens?
 
     static func open(testID: String?) async throws -> Self {
         let engine = TimeEngine()
@@ -59,7 +60,8 @@ struct AppServices: Sendable {
         if let references = try? await store.referencedPhotos() {
             await photos.pruneUnreferenced(keeping: references)
         }
-        return Self(engine: engine, store: store, photos: photos)
+        let legacyWorkLens = try? await store.legacyWorkLens()
+        return Self(engine: engine, store: store, photos: photos, legacyWorkLens: legacyWorkLens)
     }
 
     func discardUnusedPhotos(_ ids: Set<String>) async {
@@ -192,6 +194,7 @@ final class EventViewModel {
 struct LensReading: Identifiable {
     let lens: Lens
     let progress: TimeProgress?
+    let zoneID: String
     var id: UUID { lens.id }
 }
 
@@ -236,12 +239,14 @@ final class LensViewModel {
         }
     }
 
-    func visibleReadings(at now: Date) -> [LensReading] {
-        state.rows.compactMap { lens in
+    func visibleReadings(at now: Date, workSettings: WorkScheduleSettings) -> [LensReading] {
+        let workSchedule = WorkSchedule(settings: workSettings, zone: services.engine.deviceZone)
+        return state.rows.compactMap { lens in
             guard lens.isVisible else { return nil }
-            let progress = try? services.engine.lensProgress(lens, at: now)
-            if progress?.state == .inactive, lens.inactiveWork == .hide { return nil }
-            return LensReading(lens: lens, progress: progress)
+            let progress = try? services.engine.lensProgress(lens, at: now, workSchedule: workSchedule)
+            if lens.kind == .work, progress?.state == .inactive, workSettings.lensInactiveWork == .hide { return nil }
+            let zoneID = lens.kind == .work ? workSchedule.zone.identifier : lens.zoneID
+            return LensReading(lens: lens, progress: progress, zoneID: zoneID)
         }
     }
 

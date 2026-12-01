@@ -135,6 +135,10 @@ actor CountdownStore {
         return CollectionState(rows: records.map(\.value), selected: selected)
     }
 
+    func legacyWorkLens() throws -> Lens? {
+        try lensRows().first { $0.kindRaw == LensKind.work.rawValue }?.value
+    }
+
     func saveLens(_ candidate: Lens, replacing: Bool, now: Date, engine: TimeEngine) throws -> CollectionState<Lens> {
         var lens = candidate
         lens.title = lens.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -145,8 +149,6 @@ actor CountdownStore {
         case .custom:
             guard let start = lens.start, let end = lens.end else { throw TimeError.invalidRange }
             _ = try TimeWindow(start, end)
-        case .work:
-            guard lens.workdays & Weekday.all != 0, lens.workStart != lens.workEnd else { throw TimeError.invalidSchedule }
         case .lunarYear:
             if lens.manualLunarStart != nil || lens.manualLunarEnd != nil {
                 _ = try engine.lunarWindow(at: now, in: zone, start: lens.manualLunarStart, end: lens.manualLunarEnd)
@@ -169,7 +171,6 @@ actor CountdownStore {
             lens.sortOrder = (records.map(\.sortOrder).max() ?? -1) + 1
             modelContext.insert(LensRecord(lens, sequence: (records.map(\.sequence).max() ?? -1) + 1))
         }
-        if lens.kind == .work { settings.inactiveWorkRaw = lens.inactiveWork.rawValue }
         settings.lens = lens.id
         try commit()
         return try lenses()

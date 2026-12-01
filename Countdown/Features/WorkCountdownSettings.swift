@@ -23,11 +23,25 @@ struct WorkCountdownSettingsScreen: View {
                 timePicker("上班时间", selection: $draft.start)
                 timePicker("下班时间", selection: $draft.end)
                 WeekdaySelector(mask: $draft.weekdays, tint: palette.accent)
+                Picker("非工作日的今日工作透镜", selection: Binding(
+                    get: { draft.lensInactiveWork ?? .show },
+                    set: { draft.lensInactiveWork = $0 }
+                )) {
+                    Text("显示").tag(InactiveWork.show)
+                    Text("隐藏").tag(InactiveWork.hide)
+                }
             } header: {
                 Text("工作班次")
             } footer: {
-                Text(draft.end < draft.start ? "该班次跨午夜，按上班当天判定是否工作。"
-                     : "工作时间跟随设备时区。点按星期以设置每周工作日。")
+                Text("时间透镜的「今日工作」与锁屏倒计时共用这份班表。")
+                if let zoneID = draft.zoneID {
+                    Text("工作时区 \(zoneID)")
+                } else {
+                    Text("工作时间跟随设备时区。")
+                }
+                if draft.end < draft.start {
+                    Text("该班次跨午夜，按上班当天判定是否工作。")
+                }
             }
             Section {
                 switchRow("从工作进度中扣除午休", isOn: $draft.deductLunch, identifier: "work-deduct-lunch")
@@ -86,6 +100,7 @@ struct WorkCountdownSettingsScreen: View {
                 if let old = day.existingDay, old != civilDate { draft.overrides.removeValue(forKey: old) }
                 draft.overrides[civilDate] = kind
             }
+            .environment(\.timeZone, workZone)
         }
         .alert("无法存储", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("好") { saveError = nil }
@@ -104,7 +119,8 @@ struct WorkCountdownSettingsScreen: View {
                         LabeledContent {
                             Text(kind.label).foregroundStyle(.secondary)
                         } label: {
-                            Text(specialDate(day), format: .dateTime.year().month().day())
+                            Text(specialDate(day), style: .date)
+                                .environment(\.timeZone, workZone)
                         }
                     }
                     .buttonStyle(.plain)
@@ -127,6 +143,8 @@ struct WorkCountdownSettingsScreen: View {
     private var palette: DesignPalette {
         DesignPalette(dark: colorScheme == .dark, tone: .lens, automatic: automaticColor)
     }
+
+    private var workZone: TimeZone { WorkSchedule(settings: draft).zone }
 
     private var widgetSync: some View {
         Section("锁屏同步") {
@@ -195,7 +213,7 @@ struct WorkCountdownSettingsScreen: View {
     }
 
     private func specialDate(_ civilDate: CivilDate) -> Date {
-        (try? TimeEngine().wallDate(civilDate, .noon, in: .current)) ?? .now
+        (try? TimeEngine().wallDate(civilDate, .noon, in: workZone)) ?? .now
     }
 }
 
@@ -208,6 +226,7 @@ private struct WorkDayEditor: Identifiable {
 
 private struct WorkDayOverrideScreen: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.timeZone) private var timeZone
     @State private var date: Date
     @State private var kind: WorkdayOverride
     let save: (CivilDate, WorkdayOverride) -> Void
@@ -234,7 +253,7 @@ private struct WorkDayOverrideScreen: View {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
-                        save(TimeEngine().civilDate(date, in: .current), kind)
+                        save(TimeEngine().civilDate(date, in: timeZone), kind)
                         dismiss()
                     }
                     .accessibilityIdentifier("save-work-date")

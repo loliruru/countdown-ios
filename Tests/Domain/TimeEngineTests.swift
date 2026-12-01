@@ -168,25 +168,28 @@ final class TimeEngineTests: XCTestCase {
     }
 
     func testWorkdayBeforeAfterAndWeekend() throws {
-        let start = LocalTime(hour: 9, minute: 0)
-        let end = LocalTime(hour: 18, minute: 0)
-        let before = try engine.workProgress(days: Weekday.workdays, start: start, end: end, in: utc,
-                                             at: date("2026-08-31T08:00:00Z"))
+        let schedule = WorkSchedule(settings: WorkScheduleSettings(), zone: utc)
+        func work(_ instant: String) throws -> TimeProgress {
+            let now = date(instant)
+            return try schedule.phase(at: now).progress(at: now)
+        }
+        let before = try work("2026-08-31T08:00:00Z")
         XCTAssertEqual(before.state, .beforeStart)
         XCTAssertEqual(before.fraction, 0)
-        let after = try engine.workProgress(days: Weekday.workdays, start: start, end: end, in: utc,
-                                            at: date("2026-08-31T19:00:00Z"))
+        let after = try work("2026-08-31T19:00:00Z")
         XCTAssertEqual(after.state, .complete)
         XCTAssertEqual(after.fraction, 1)
-        let weekend = try engine.workProgress(days: Weekday.workdays, start: start, end: end, in: utc,
-                                              at: date("2026-09-05T12:00:00Z"))
+        let weekend = try work("2026-09-05T12:00:00Z")
         XCTAssertEqual(weekend, .inactive)
     }
 
     func testOvernightUsesPreviousValidShiftUntilNextStart() throws {
+        let settings = WorkScheduleSettings(start: LocalTime(hour: 22, minute: 0),
+                                            end: LocalTime(hour: 6, minute: 0), deductLunch: false)
+        let schedule = WorkSchedule(settings: settings, zone: utc)
         func work(_ instant: String) throws -> TimeProgress {
-            try engine.workProgress(days: Weekday.workdays, start: LocalTime(hour: 22, minute: 0),
-                                    end: LocalTime(hour: 6, minute: 0), in: utc, at: date(instant))
+            let now = date(instant)
+            return try schedule.phase(at: now).progress(at: now)
         }
         let atStart = try work("2026-09-04T22:00:00Z")
         XCTAssertEqual(atStart.state, .active)
@@ -201,11 +204,12 @@ final class TimeEngineTests: XCTestCase {
     }
 
     func testWorkDSTCanInvalidatePreviouslyWellFormedClockRange() throws {
-        XCTAssertThrowsError(try engine.workProgress(days: Weekday.all, start: LocalTime(hour: 2, minute: 30),
-                                                      end: LocalTime(hour: 3, minute: 0), in: newYork,
-                                                      at: date("2026-03-08T07:00:00Z"))) {
-            XCTAssertEqual($0 as? TimeError, .invalidRange)
-        }
+        let settings = WorkScheduleSettings(start: LocalTime(hour: 2, minute: 30),
+                                            end: LocalTime(hour: 3, minute: 0), weekdays: Weekday.all)
+        let schedule = WorkSchedule(settings: settings, zone: newYork)
+        let now = date("2026-03-08T07:00:00Z")
+        XCTAssertNil(schedule.shift(on: engine.civilDate(now, in: newYork)))
+        XCTAssertEqual(try schedule.phase(at: now).progress(at: now), .inactive)
     }
 
     func testLunarLeapMonthAndCorrected2027Boundary() throws {

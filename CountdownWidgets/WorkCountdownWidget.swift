@@ -35,6 +35,7 @@ private struct WorkCountdownEntry: TimelineEntry {
 
     let date: Date
     let content: Content
+    var zone: TimeZone = .autoupdatingCurrent
 }
 
 private struct WorkCountdownProvider: TimelineProvider {
@@ -73,10 +74,12 @@ private struct WorkCountdownProvider: TimelineProvider {
         let timeline: Timeline<WorkCountdownEntry>
         if settings.widgetEnabled {
             let limit = Calendar.current.date(byAdding: .day, value: 8, to: now) ?? now.addingTimeInterval(8 * 86_400)
-            let entries = WorkSchedule(settings: settings)
-                .timeline(from: now, until: limit, includesProgressSamples: context.family != .accessoryInline)
-                .map { WorkCountdownEntry(date: $0.date, content: .schedule($0.phase)) }
-            let reload = Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now.addingTimeInterval(7 * 86_400)
+            let showsPercentage = context.family != .accessoryInline
+            let schedule = WorkSchedule(settings: settings)
+            let entries = schedule
+                .timeline(from: now, until: limit, includesProgressSamples: showsPercentage)
+                .map { WorkCountdownEntry(date: $0.date, content: .schedule($0.phase), zone: schedule.zone) }
+            let reload = now.addingTimeInterval(showsPercentage ? 86_400 : 7 * 86_400)
             timeline = Timeline(entries: entries, policy: .after(reload))
         } else {
             timeline = Timeline(entries: [WorkCountdownEntry(date: now, content: .disabled)], policy: .never)
@@ -90,14 +93,14 @@ private struct WorkCountdownProvider: TimelineProvider {
     }
 
     private func entry(at date: Date, resolution: WorkWidgetSchedule) -> WorkCountdownEntry {
-        let content: WorkCountdownEntry.Content
         switch resolution {
         case .available(let settings):
-            content = settings.widgetEnabled ? .schedule(WorkSchedule(settings: settings).phase(at: date)) : .disabled
+            let schedule = WorkSchedule(settings: settings)
+            let content: WorkCountdownEntry.Content = settings.widgetEnabled ? .schedule(schedule.phase(at: date)) : .disabled
+            return WorkCountdownEntry(date: date, content: content, zone: schedule.zone)
         case .unavailable(let issue):
-            content = .needsSchedule(issue)
+            return WorkCountdownEntry(date: date, content: .needsSchedule(issue))
         }
-        return WorkCountdownEntry(date: date, content: content)
     }
 }
 
@@ -152,9 +155,12 @@ private struct WorkCountdownWidgetView: View {
 
     private func inline(_ phase: WorkCountdownPhase) -> some View {
         Group {
-            if let end = phase.countdownEnd {
-                let timer = WorkTimer.text(from: entry.date, until: end)
-                Text("\(Image(systemName: phase.symbol)) \(phase.title) \(timer)")
+            if case .working(let shift) = phase {
+                Label {
+                    WorkTimer.text(from: shift.start, until: shift.end)
+                } icon: {
+                    Image(systemName: phase.symbol)
+                }
             } else {
                 Label(phase.title, systemImage: phase.symbol)
             }
@@ -176,11 +182,12 @@ private struct WorkCountdownWidgetView: View {
                         .accessibilityHidden(true)
                 }
                 VStack(spacing: 2) {
-                    Image(systemName: phase.symbol).font(.system(size: 12, weight: .semibold))
+                    WorkTimer(from: shift.start, until: shift.end, alignment: .center)
+                        .font(.system(size: 8, weight: .semibold, design: .rounded))
+                        .frame(width: 43)
                         .widgetAccentable()
-                        .accessibilityHidden(true)
                     WorkPercent(shift: shift, snapshot: entry.date)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .font(.system(size: 9, weight: .semibold, design: .rounded))
                 }
             } else {
                 VStack(spacing: 3) {
@@ -217,7 +224,7 @@ private struct WorkCountdownWidgetView: View {
                 }
             }
             if case .working(let shift) = phase {
-                WorkTimer(from: entry.date, until: shift.end)
+                WorkTimer(from: shift.start, until: shift.end)
                     .font(.system(size: 23, weight: .semibold, design: .rounded))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 WorkProgressBar(shift: shift, tint: .primary).widgetAccentable()
@@ -239,7 +246,7 @@ private struct WorkCountdownWidgetView: View {
             case .beforeWork: Text("上班时间")
             case .afterWork, .working: EmptyView()
             }
-            Text(date, format: .dateTime.weekday(.abbreviated).hour().minute())
+            Text(date, format: Date.FormatStyle(timeZone: entry.zone).weekday(.abbreviated).hour().minute())
         }
         .font(.system(size: 10, weight: .medium))
         .foregroundStyle(.secondary)

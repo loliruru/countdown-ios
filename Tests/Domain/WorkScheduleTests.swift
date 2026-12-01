@@ -21,7 +21,7 @@ final class WorkScheduleTests: XCTestCase {
         XCTAssertEqual(schedule.phase(at: mon.start.addingTimeInterval(-1)), .beforeWork(mon))
         XCTAssertEqual(schedule.phase(at: mon.start), .working(mon))
         XCTAssertEqual(schedule.phase(at: mon.end.addingTimeInterval(-1)), .working(mon))
-        XCTAssertEqual(schedule.phase(at: mon.end), .afterWork(next: tue))
+        XCTAssertEqual(schedule.phase(at: mon.end), .afterWork(mon, next: tue))
         XCTAssertEqual(schedule.phase(at: try engine.startOfDay(tuesday, in: singapore)), .beforeWork(tue))
     }
 
@@ -70,7 +70,7 @@ final class WorkScheduleTests: XCTestCase {
         let midnight = try engine.startOfDay(tuesday, in: singapore)
 
         XCTAssertEqual(schedule.phase(at: midnight), .working(shift))
-        XCTAssertEqual(schedule.phase(at: shift.end), .afterWork(next: next))
+        XCTAssertEqual(schedule.phase(at: shift.end), .afterWork(shift, next: next))
         XCTAssertEqual(shift.workingDuration, 7 * 3_600)
         XCTAssertEqual(shift.fraction(at: midnight.addingTimeInterval(1.5 * 3_600)), 3.0 / 7, accuracy: 0.00001)
     }
@@ -85,8 +85,9 @@ final class WorkScheduleTests: XCTestCase {
         XCTAssertEqual(shift.fraction(at: lunchStart), 0.375)
         XCTAssertEqual(shift.fraction(at: lunchStart.addingTimeInterval(1_800)), 0.375)
         XCTAssertEqual(shift.fraction(at: lunchEnd), 0.375)
-        XCTAssertEqual(shift.percent(at: lunchEnd), 37)
-        XCTAssertEqual(shift.percent(at: shift.end), 100)
+        let locale = Locale(identifier: "en_US")
+        XCTAssertEqual(WorkShift.percentage(shift.fraction(at: lunchEnd), locale: locale), "37.50%")
+        XCTAssertEqual(WorkShift.percentage(shift.fraction(at: shift.end), locale: locale), "100.00%")
         XCTAssertEqual(schedule.phase(at: lunchStart).countdownEnd, shift.end)
         XCTAssertNil(shift.circularProgressRange(at: lunchStart))
         let resumed = try XCTUnwrap(shift.circularProgressRange(at: lunchEnd))
@@ -132,6 +133,8 @@ final class WorkScheduleTests: XCTestCase {
         XCTAssertTrue(dates.contains(shift.end))
         XCTAssertTrue(dates.contains(shift.workingIntervals[0].end))
         XCTAssertTrue(dates.contains(shift.workingIntervals[1].start))
+        XCTAssertTrue(dates.contains(shift.start.addingTimeInterval(300)))
+        XCTAssertTrue(dates.contains(shift.start.addingTimeInterval(600)))
         XCTAssertEqual(schedule.timeline(from: now, until: limit, includesProgressSamples: false).count, 4)
     }
 
@@ -142,7 +145,7 @@ final class WorkScheduleTests: XCTestCase {
         XCTAssertEqual(cutoff.timeIntervalSince(shift.start), 8 * 3_600)
         XCTAssertEqual(schedule.phase(at: cutoff), .working(shift))
         XCTAssertEqual(schedule.phase(at: cutoff).countdownEnd, shift.end)
-        XCTAssertLessThan(shift.percent(at: cutoff), 100)
+        XCTAssertLessThan(shift.fraction(at: cutoff), 1)
         XCTAssertEqual(shift.activityStaleDate(activatedAt: shift.start.addingTimeInterval(3_600)), shift.end)
     }
 
@@ -168,6 +171,55 @@ final class WorkScheduleTests: XCTestCase {
         settings.activityEnabled = true
         settings.widgetEnabled = false
         settings.weekdays = Weekday.saturday.bit
+        settings.lensInactiveWork = .hide
+        settings.zoneID = singapore.identifier
         XCTAssertEqual(try JSONDecoder().decode(WorkScheduleSettings.self, from: JSONEncoder().encode(settings)), settings)
+    }
+
+    func testWorkLensUsesWidgetShiftAndCountsDownDuringLunch() throws {
+        var settings = WorkScheduleSettings()
+        settings.weekdays = 0
+        settings.overrides[monday] = .working
+        let schedule = WorkSchedule(settings: settings, zone: singapore)
+        let lunch = try engine.wallDate(monday, settings.lunchStart, in: singapore)
+        let lens = try XCTUnwrap(Lens.defaults(zoneID: "UTC", now: lunch, inactiveWork: .show).first { $0.kind == .work })
+        let phase = schedule.phase(at: lunch)
+        guard case .working(let shift) = phase else { return XCTFail("Special working day should have a shift") }
+        let duringLunch = lunch.addingTimeInterval(1_800)
+        let reading = try engine.lensProgress(lens, at: duringLunch, workSchedule: schedule)
+        XCTAssertEqual(reading.state, .active)
+        XCTAssertEqual(reading.window?.end, phase.countdownEnd)
+        XCTAssertEqual(reading.fraction, shift.fraction(at: lunch))
+        XCTAssertEqual(reading.elapsed, 3 * 3_600)
+        XCTAssertEqual(reading.remaining, shift.end.timeIntervalSince(duringLunch))
+        let complete = try engine.lensProgress(lens, at: shift.end, workSchedule: schedule)
+        XCTAssertEqual(complete.fraction, 1)
+        XCTAssertEqual(complete.elapsed, 8 * 3_600)
+        XCTAssertEqual(complete.remaining, 0)
+    }
+
+    func testMergeLegacyWorkLensPreservesCustomizedWidgetSchedule() throws {
+        let now = try engine.startOfDay(monday, in: singapore)
+        var lens = try XCTUnwrap(Lens.defaults(zoneID: singapore.identifier, now: now, inactiveWork: .hide)
+            .first { $0.kind == .work })
+        lens.workStart = LocalTime(hour: 22, minute: 0)
+        lens.workEnd = LocalTime(hour: 6, minute: 0)
+        lens.workdays = Weekday.weekend
+
+        let legacy = WorkScheduleSettings().mergingLegacyLens(lens)
+        XCTAssertEqual(legacy.start, lens.workStart)
+        XCTAssertEqual(legacy.end, lens.workEnd)
+        XCTAssertEqual(legacy.weekdays, lens.workdays)
+        XCTAssertEqual(legacy.zoneID, singapore.identifier)
+        XCTAssertFalse(legacy.deductLunch)
+        XCTAssertEqual(legacy.lensInactiveWork, .hide)
+
+        var configured = WorkScheduleSettings()
+        configured.overrides[monday] = .holiday
+        var expected = configured
+        expected.lensInactiveWork = .hide
+        let migrated = configured.mergingLegacyLens(lens)
+        XCTAssertEqual(migrated, expected)
+        XCTAssertEqual(migrated.mergingLegacyLens(nil), migrated)
     }
 }

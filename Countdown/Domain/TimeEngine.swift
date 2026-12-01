@@ -299,38 +299,24 @@ struct TimeEngine: Sendable {
                             remaining: span - elapsed)
     }
 
-    func lensProgress(_ lens: Lens, at date: Date? = nil) throws -> TimeProgress {
+    func lensProgress(_ lens: Lens, at date: Date? = nil, workSchedule: WorkSchedule? = nil) throws -> TimeProgress {
         let date = date ?? now
-        let zone = try zone(lens.zoneID)
         switch lens.kind {
         case .day, .week, .month, .year:
+            let zone = try zone(lens.zoneID)
             return try progress(period(lens.kind, in: zone, at: date), at: date)
         case .custom:
+            _ = try zone(lens.zoneID)
             guard let start = lens.start, let end = lens.end else { throw TimeError.invalidRange }
             return try progress(TimeWindow(start, end), at: date)
         case .work:
-            return try workProgress(days: lens.workdays, start: lens.workStart, end: lens.workEnd, in: zone, at: date)
+            guard let workSchedule else { throw TimeError.invalidSchedule }
+            return try workSchedule.phase(at: date).progress(at: date)
         case .lunarYear:
+            let zone = try zone(lens.zoneID)
             return try progress(lunarWindow(at: date, in: zone, start: lens.manualLunarStart,
                                             end: lens.manualLunarEnd), at: date)
         }
-    }
-
-    func workProgress(days: Int, start: LocalTime, end: LocalTime, in zone: TimeZone, at date: Date) throws -> TimeProgress {
-        guard days & Weekday.all != 0, start != end else { throw TimeError.invalidSchedule }
-        let today = civilDate(date, in: zone)
-        let overnight = end < start
-        var shift = today
-
-        if overnight, localTime(date, in: zone) < start {
-            let yesterday = try addCivilDays(-1, to: today)
-            if try days & weekday(yesterday).bit != 0 { shift = yesterday }
-        }
-
-        guard try days & weekday(shift).bit != 0 else { return .inactive }
-        let endDay = overnight ? try addCivilDays(1, to: shift) : shift
-        let window = try TimeWindow(wallDate(shift, start, in: zone), wallDate(endDay, end, in: zone))
-        return progress(window, at: date)
     }
 
     func lunarWindow(at date: Date, in zone: TimeZone, start: CivilDate?, end: CivilDate?) throws -> TimeWindow {

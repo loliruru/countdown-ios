@@ -18,7 +18,7 @@ struct WorkCountdownLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if presentation.status == .working {
-                        WorkPercent(shift: context.state.shift, snapshot: context.attributes.activatedAt)
+                        presentation.progressPercentage
                             .font(.subheadline.weight(.semibold))
                     }
                 }
@@ -81,6 +81,12 @@ private struct WorkActivityPresentation {
 
     var islandAccent: Color { Color(red: 1, green: 0.76, blue: 0.57) }
 
+    var progressPercentage: some View {
+        TimelineView(.everyMinute) { context in
+            WorkPercent(shift: self.context.state.shift, snapshot: max(context.date, self.context.attributes.activatedAt))
+        }
+    }
+
     @ViewBuilder var compact: some View {
         switch status {
         case .working:
@@ -129,8 +135,7 @@ private struct WorkActivityLockCard: View {
                     .font(.subheadline.weight(.semibold))
                 Spacer(minLength: 8)
                 if presentation.status == .working {
-                    WorkPercent(shift: presentation.context.state.shift,
-                                snapshot: presentation.context.attributes.activatedAt)
+                    presentation.progressPercentage
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(accent)
                 }

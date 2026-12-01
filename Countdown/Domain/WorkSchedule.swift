@@ -14,6 +14,25 @@ struct WorkScheduleSettings: Codable, Equatable, Sendable {
     var overrides: [CivilDate: WorkdayOverride] = [:]
     var widgetEnabled = true
     var activityEnabled = false
+    var zoneID: String?
+    var lensInactiveWork: InactiveWork?
+
+    func mergingLegacyLens(_ lens: Lens?) -> Self {
+        guard lensInactiveWork == nil else { return self }
+        var settings = self
+        settings.lensInactiveWork = lens?.inactiveWork ?? .show
+        let defaults = Self(widgetEnabled: widgetEnabled, activityEnabled: activityEnabled)
+        if let lens, lens.kind == .work, self == defaults, lens.workStart != lens.workEnd,
+           lens.workdays & Weekday.all != 0,
+           lens.workStart != start || lens.workEnd != end || lens.workdays != weekdays {
+            settings.start = lens.workStart
+            settings.end = lens.workEnd
+            settings.weekdays = lens.workdays
+            settings.deductLunch = false
+            settings.zoneID = lens.zoneID
+        }
+        return settings.validationIssue == nil ? settings : self
+    }
 
     var validationIssue: String? {
         if [start, end, lunchStart, lunchEnd].contains(where: { LocalTime(nanos: $0.nanos) == nil }) {
@@ -33,18 +52,26 @@ struct WorkShift: Codable, Hashable, Sendable {
 
     var workingDuration: TimeInterval { workingIntervals.reduce(0) { $0 + $1.duration } }
 
+    func workingElapsed(at date: Date) -> TimeInterval {
+        workingIntervals.reduce(0) { total, interval in
+            total + min(interval.duration, max(0, date.timeIntervalSince(interval.start)))
+        }
+    }
+
+    func remaining(at date: Date) -> TimeInterval {
+        max(0, end.timeIntervalSince(max(start, date)))
+    }
+
     func fraction(at date: Date) -> Double {
         guard date < end else { return 1 }
         let duration = workingDuration
         guard duration > 0 else { return 0 }
-        let elapsed = workingIntervals.reduce(0) { total, interval in
-            total + min(interval.duration, max(0, date.timeIntervalSince(interval.start)))
-        }
-        return elapsed / duration
+        return workingElapsed(at: date) / duration
     }
 
-    func percent(at date: Date) -> Int {
-        Int((fraction(at: date) * 100).rounded(.down))
+    static func percentage(_ fraction: Double, locale: Locale) -> String {
+        min(1, max(0, fraction)).formatted(.percent.locale(locale).precision(.fractionLength(2))
+            .rounded(rule: .toNearestOrAwayFromZero))
     }
 
     func circularProgressRange(at date: Date) -> ClosedRange<Date>? {
@@ -70,7 +97,7 @@ struct WorkShift: Codable, Hashable, Sendable {
 enum WorkCountdownPhase: Equatable, Sendable {
     case beforeWork(WorkShift)
     case working(WorkShift)
-    case afterWork(next: WorkShift?)
+    case afterWork(WorkShift, next: WorkShift?)
     case dayOff(next: WorkShift?)
 
     var countdownEnd: Date? {
@@ -81,16 +108,35 @@ enum WorkCountdownPhase: Equatable, Sendable {
     var nextStart: Date? {
         switch self {
         case .beforeWork(let shift): shift.start
-        case .afterWork(let next), .dayOff(let next): next?.start
+        case .afterWork(_, let next), .dayOff(let next): next?.start
         case .working: nil
         }
+    }
+
+    func progress(at date: Date) throws -> TimeProgress {
+        let shift: WorkShift
+        let state: ProgressState
+        switch self {
+        case .beforeWork(let value): (shift, state) = (value, .beforeStart)
+        case .working(let value): (shift, state) = (value, .active)
+        case .afterWork(let value, _): (shift, state) = (value, .complete)
+        case .dayOff: return .inactive
+        }
+        return try TimeProgress(state: state, window: TimeWindow(shift.start, shift.end),
+                                fraction: shift.fraction(at: date), elapsed: shift.workingElapsed(at: date),
+                                remaining: shift.remaining(at: date))
     }
 }
 
 struct WorkSchedule: Sendable {
     let settings: WorkScheduleSettings
-    var zone: TimeZone = .current
+    let zone: TimeZone
     private let engine = TimeEngine()
+
+    init(settings: WorkScheduleSettings, zone: TimeZone = .autoupdatingCurrent) {
+        self.settings = settings
+        self.zone = settings.zoneID.flatMap(TimeZone.init(identifier:)) ?? zone
+    }
 
     func shift(on day: CivilDate) -> WorkShift? {
         guard settings.validationIssue == nil, works(on: day),
@@ -127,9 +173,11 @@ struct WorkSchedule: Sendable {
         for shift in [today, previous].compactMap({ $0 }) where shift.start <= date && date < shift.end {
             return .working(shift)
         }
-        if today.map({ date >= $0.end }) == true ||
-            previous.map({ date >= $0.end && engine.civilDate($0.end, in: zone) == day }) == true {
-            return .afterWork(next: nextShift(after: date))
+        if let today, date >= today.end {
+            return .afterWork(today, next: nextShift(after: date))
+        }
+        if let previous, date >= previous.end, engine.civilDate(previous.end, in: zone) == day {
+            return .afterWork(previous, next: nextShift(after: date))
         }
         if let today, date < today.start { return .beforeWork(today) }
         return .dayOff(next: nextShift(after: date))
@@ -159,6 +207,8 @@ struct WorkSchedule: Sendable {
         var transitions: Set<Date> = [now]
         var progressBoundaries: Set<Date> = []
         var progressSamples: Set<Date> = []
+        // Daily timeline requests overlap the next percentage samples. Keep later shift boundaries preloaded.
+        let progressLimit = now.addingTimeInterval(36 * 3_600)
         var day = engine.civilDate(now, in: zone)
         day = (try? engine.addCivilDays(-1, to: day)) ?? day
 
@@ -171,7 +221,8 @@ struct WorkSchedule: Sendable {
                     for interval in shift.workingIntervals {
                         progressBoundaries.insert(interval.start)
                         progressBoundaries.insert(interval.end)
-                        for elapsed in stride(from: 1_800.0, to: interval.duration - 300, by: 1_800) {
+                        let horizon = min(interval.duration - 300, progressLimit.timeIntervalSince(interval.start))
+                        for elapsed in stride(from: 300.0, through: horizon, by: 300) {
                             progressSamples.insert(interval.start.addingTimeInterval(elapsed))
                         }
                     }

@@ -74,9 +74,10 @@ struct WorkCountdownPersistence {
         (try? local.read()) ?? (try? shared.read()) ?? WorkScheduleSettings()
     }
 
-    func synchronize() -> SharingResult {
-        guard shared.file != nil else { return .unavailable }
+    func synchronize(settings: WorkScheduleSettings? = nil) -> SharingResult {
         do {
+            if let settings, (try? local.read()) != settings { try local.save(settings) }
+            guard shared.file != nil else { return .unavailable }
             if let localSettings = try local.read() {
                 guard (try? shared.read()) != localSettings else { return .unchanged }
                 try shared.save(localSettings)

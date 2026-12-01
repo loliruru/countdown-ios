@@ -20,6 +20,7 @@ private enum LensPresentation: Identifiable {
 
 struct LensScreen: View {
     let model: LensViewModel
+    let workCountdown: WorkCountdownModel
     let active: Bool
     let revision: Int
     let automaticColor: Bool
@@ -86,7 +87,7 @@ struct LensScreen: View {
     }
 
     private func cards(at now: Date) -> some View {
-        let rows = model.visibleReadings(at: now)
+        let rows = model.visibleReadings(at: now, workSettings: workCountdown.settings)
         let selected = rows.first { $0.id == model.state.selected } ?? rows.first
         return VStack(alignment: .leading, spacing: 22) {
             if let selected {
@@ -125,11 +126,11 @@ struct LensScreen: View {
                         .font(.system(.largeTitle, design: .rounded, weight: .regular))
                         .accessibilityIdentifier("featured-lens-percentage")
                     LensBar(value: progress.fraction, tone: .white, height: 7)
-                    LensSummary(progress: progress, color: .white.opacity(0.9))
+                    LensSummary(progress: progress, isWork: item.lens.kind == .work, color: .white.opacity(0.9))
                     if let window = progress.window {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("开始 \(TimeText.date(window.start, zoneID: item.lens.zoneID))")
-                            Text("结束 \(TimeText.date(window.end, zoneID: item.lens.zoneID))")
+                            Text("开始 \(TimeText.date(window.start, zoneID: item.zoneID))")
+                            Text("结束 \(TimeText.date(window.end, zoneID: item.zoneID))")
                         }
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.82))
@@ -182,7 +183,7 @@ struct LensScreen: View {
                 }
                 if let progress = item.progress {
                     if progress.state != .inactive { LensBar(value: progress.fraction, tone: palette.accent, height: 4) }
-                    LensSummary(progress: progress, color: .secondary)
+                    LensSummary(progress: progress, isWork: item.lens.kind == .work, color: .secondary)
                 } else {
                     Text("本周期暂时无法计算").font(.caption).foregroundStyle(.secondary)
                 }
@@ -264,19 +265,21 @@ private struct LensBar: View {
 
 private struct LensSummary: View {
     let progress: TimeProgress
+    let isWork: Bool
     let color: Color
 
     var body: some View {
         let status: String = switch progress.state {
         case .inactive: "今日不工作"
         case .beforeStart: "尚未开始"
-        case .active: "已过 \(TimeText.duration(progress.elapsed))"
+        case .active: "\(isWork ? "已工作" : "已过") \(TimeText.duration(progress.elapsed))"
         case .complete: "已完成"
         }
         let duration: String? = switch progress.state {
         case .inactive: nil
-        case .beforeStart, .active: "剩余 \(TimeText.duration(progress.remaining))"
-        case .complete: "已过 \(TimeText.duration(progress.elapsed))"
+        case .beforeStart: "\(isWork ? "班次时长" : "剩余") \(TimeText.duration(progress.remaining))"
+        case .active: "\(isWork ? "距下班" : "剩余") \(TimeText.duration(progress.remaining))"
+        case .complete: "\(isWork ? "已工作" : "已过") \(TimeText.duration(progress.elapsed))"
         }
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
@@ -385,8 +388,6 @@ private struct LensEditor: View {
     @State private var lens: Lens
     @State private var start: Date
     @State private var end: Date
-    @State private var workStart: Date
-    @State private var workEnd: Date
     @State private var manualStart: Date
     @State private var manualEnd: Date
     @State private var hasManualStart: Bool
@@ -409,13 +410,10 @@ private struct LensEditor: View {
         let engine = model.services.engine
         let zone = TimeZone(identifier: value.zoneID) ?? engine.deviceZone
         let now = engine.now
-        let reference = CivilDate(year: 2030, month: 1, day: 15)
         let automatic = value.kind == .lunarYear ? try? engine.lunarWindow(at: now, in: zone, start: nil, end: nil) : nil
         _lens = State(initialValue: value)
         _start = State(initialValue: value.start ?? now)
         _end = State(initialValue: value.end ?? now)
-        _workStart = State(initialValue: (try? engine.wallDate(reference, value.workStart, in: zone)) ?? now)
-        _workEnd = State(initialValue: (try? engine.wallDate(reference, value.workEnd, in: zone)) ?? now)
         _hasManualStart = State(initialValue: value.manualLunarStart != nil)
         _hasManualEnd = State(initialValue: value.manualLunarEnd != nil)
         _manualStart = State(initialValue: value.manualLunarStart.flatMap { try? engine.startOfDay($0, in: zone) } ?? automatic?.start ?? now)
@@ -437,12 +435,17 @@ private struct LensEditor: View {
                 }
                 switch lens.kind {
                 case .custom: customWindow
-                case .work: schedule
+                case .work:
+                    Text("工作班次在「设置 → 上下班倒计时」修改。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 case .lunarYear: manualBoundaries
                 default: EmptyView()
                 }
                 Section {
-                    LabeledContent("时区", value: lens.zoneID).font(.subheadline)
+                    if lens.kind != .work {
+                        LabeledContent("时区", value: lens.zoneID).font(.subheadline)
+                    }
                     DisclosureGroup("图标", isExpanded: $visual) {
                         IconEditor(icon: $lens.icon, defaultKey: "calendar", defaultEmoji: "⏳",
                                    accent: palette.accent, vault: model.services.photos, draft: photos)
@@ -486,21 +489,6 @@ private struct LensEditor: View {
         }
     }
 
-    private var schedule: some View {
-        Section("工作安排") {
-            WeekdaySelector(mask: $lens.workdays, tint: palette.accent)
-            DatePicker("上班时间", selection: $workStart, displayedComponents: .hourAndMinute)
-            DatePicker("下班时间", selection: $workEnd, displayedComponents: .hourAndMinute)
-            if engine.localTime(workEnd, in: zone) < engine.localTime(workStart, in: zone) {
-                Text("次日下班，进度归属于上班当天。").font(.footnote).foregroundStyle(.secondary)
-            }
-            Picker("非工作日", selection: $lens.inactiveWork) {
-                Text("显示今日不工作").tag(InactiveWork.show)
-                Text("隐藏").tag(InactiveWork.hide)
-            }
-        }
-    }
-
     private var manualBoundaries: some View {
         Section {
             Toggle("手动设置本年边界", isOn: $hasManualStart)
@@ -523,10 +511,6 @@ private struct LensEditor: View {
         if value.kind == .custom {
             value.start = start
             value.end = end
-        }
-        if value.kind == .work {
-            value.workStart = engine.localTime(workStart, in: zone)
-            value.workEnd = engine.localTime(workEnd, in: zone)
         }
         if value.kind == .lunarYear {
             value.manualLunarStart = hasManualStart ? engine.civilDate(manualStart, in: zone) : nil

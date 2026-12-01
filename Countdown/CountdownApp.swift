@@ -83,7 +83,7 @@ private struct RootTabs: View {
     @State private var revision = 0
     @Binding var showingSettings: Bool
     @Binding var showingWorkSettings: Bool
-    @State private var workCountdown = WorkCountdownModel(defaults: LocalLaunch.defaults, testID: LocalLaunch.id)
+    @State private var workCountdown: WorkCountdownModel
     @State private var countdown: EventViewModel
     @State private var countUp: EventViewModel
     @State private var lenses: LensViewModel
@@ -95,6 +95,8 @@ private struct RootTabs: View {
         self.preferences = preferences
         _showingSettings = showingSettings
         _showingWorkSettings = showingWorkSettings
+        _workCountdown = State(initialValue: WorkCountdownModel(defaults: LocalLaunch.defaults, testID: LocalLaunch.id,
+                                                                legacyWorkLens: services.legacyWorkLens))
         _countdown = State(initialValue: EventViewModel(kind: .countdown, services: services))
         _countUp = State(initialValue: EventViewModel(kind: .countUp, services: services))
         _lenses = State(initialValue: LensViewModel(services: services))
@@ -112,7 +114,7 @@ private struct RootTabs: View {
                             automaticColor: preferences.automaticColor, settings: showSettings)
             }
             Tab("时间透镜", systemImage: "circle.lefthalf.filled", value: MainTab.lenses.rawValue) {
-                LensScreen(model: lenses, active: active(.lenses), revision: revision,
+                LensScreen(model: lenses, workCountdown: workCountdown, active: active(.lenses), revision: revision,
                            automaticColor: preferences.automaticColor, settings: showSettings)
             }
             Tab("时间计算器", systemImage: "function", value: MainTab.calculator.rawValue) {

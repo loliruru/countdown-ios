@@ -60,7 +60,7 @@ enum TimeText {
         case .day, .week: digits = 2
         case .month: digits = 3
         case .year, .lunarYear: digits = 4
-        case .work: digits = 1
+        case .work: return WorkShift.percentage(value, locale: locale)
         case .custom: return percentage(value)
         }
         let fraction = min(1, max(0, value))

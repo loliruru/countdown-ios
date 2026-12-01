@@ -201,10 +201,17 @@ struct LensReading: Identifiable {
 @MainActor @Observable
 final class LensViewModel {
     let services: AppServices
-    private(set) var state = CollectionState<Lens>()
+    private(set) var state = CollectionState<Lens>() {
+        didSet {
+            if state.rows != oldValue.rows { progressWindows.removeAll(keepingCapacity: true) }
+        }
+    }
     private(set) var isWriting = false
     var issue: String?
     @ObservationIgnored private var selectionWrite: Task<Void, Never>?
+    @ObservationIgnored private var progressWindows: [UUID: LensProgressWindow] = [:]
+    @ObservationIgnored private var workSchedule: WorkSchedule?
+    @ObservationIgnored private var workDeviceZoneID: String?
 
     init(services: AppServices) { self.services = services }
 
@@ -240,12 +247,20 @@ final class LensViewModel {
     }
 
     func visibleReadings(at now: Date, workSettings: WorkScheduleSettings) -> [LensReading] {
-        let workSchedule = WorkSchedule(settings: workSettings, zone: services.engine.deviceZone)
+        let engine = services.engine
+        let deviceZone = engine.deviceZone
+        if workSchedule?.settings != workSettings || workDeviceZoneID != deviceZone.identifier {
+            workSchedule = WorkSchedule(settings: workSettings, zone: deviceZone)
+            workDeviceZoneID = deviceZone.identifier
+            progressWindows.removeAll(keepingCapacity: true)
+        }
+        let schedule = workSchedule
         return state.rows.compactMap { lens in
             guard lens.isVisible else { return nil }
-            let progress = try? services.engine.lensProgress(lens, at: now, workSchedule: workSchedule)
+            let progress = try? engine.lensProgress(lens, at: now, workSchedule: schedule,
+                                                    cachedWindow: &progressWindows[lens.id])
             if lens.kind == .work, progress?.state == .inactive, workSettings.lensInactiveWork == .hide { return nil }
-            let zoneID = lens.kind == .work ? workSchedule.zone.identifier : lens.zoneID
+            let zoneID = lens.kind == .work ? schedule?.zone.identifier ?? lens.zoneID : lens.zoneID
             return LensReading(lens: lens, progress: progress, zoneID: zoneID)
         }
     }

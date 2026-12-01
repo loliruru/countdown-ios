@@ -74,6 +74,12 @@ struct TimeProgress: Equatable, Sendable {
     static let inactive = Self(state: .inactive, window: nil, fraction: 0, elapsed: 0, remaining: 0)
 }
 
+struct LensProgressWindow {
+    let window: TimeWindow?
+    // Fixed intervals have no expiration. Rolling periods are valid up to, but not including, the next boundary.
+    let validDates: Range<Date>?
+}
+
 protocol LunarYearBoundaryProviding: Sendable {
     func boundaries(at date: Date, zone: TimeZone) throws -> TimeWindow
 }
@@ -300,32 +306,72 @@ struct TimeEngine: Sendable {
     }
 
     func lensProgress(_ lens: Lens, at date: Date? = nil, workSchedule: WorkSchedule? = nil) throws -> TimeProgress {
-        let date = date ?? now
+        var cachedWindow: LensProgressWindow?
+        return try lensProgress(lens, at: date ?? now, workSchedule: workSchedule, cachedWindow: &cachedWindow)
+    }
+
+    func lensProgress(_ lens: Lens, at date: Date, workSchedule: WorkSchedule?,
+                      cachedWindow: inout LensProgressWindow?) throws -> TimeProgress {
+        if cachedWindow == nil || cachedWindow?.validDates?.contains(date) == false {
+            cachedWindow = try lensProgressWindow(lens, at: date, workSchedule: workSchedule)
+        }
+        return cachedWindow?.window.map { progress($0, at: date) } ?? .inactive
+    }
+
+    private func lensProgressWindow(_ lens: Lens, at date: Date, workSchedule: WorkSchedule?) throws -> LensProgressWindow {
         switch lens.kind {
         case .day, .week, .month, .year:
             let zone = try zone(lens.zoneID)
-            return try progress(period(lens.kind, in: zone, at: date), at: date)
+            let window = try period(lens.kind, in: zone, at: date)
+            return LensProgressWindow(window: window, validDates: window.start..<window.end)
         case .custom:
             _ = try zone(lens.zoneID)
             guard let start = lens.start, let end = lens.end else { throw TimeError.invalidRange }
-            return try progress(TimeWindow(start, end), at: date)
+            return LensProgressWindow(window: try TimeWindow(start, end), validDates: nil)
         case .work:
             guard let workSchedule else { throw TimeError.invalidSchedule }
-            return try workSchedule.phase(at: date).progress(at: date)
+            let day = try period(.day, in: workSchedule.zone, at: date)
+            let shift: WorkShift?
+            var nextBoundary = day.end
+            switch workSchedule.phase(at: date) {
+            case .beforeWork(let current):
+                shift = current
+                nextBoundary = min(nextBoundary, current.start)
+            case .working(let current):
+                shift = current
+                nextBoundary = min(nextBoundary, current.end)
+            case .afterWork(let current, _):
+                shift = current
+            case .dayOff:
+                shift = nil
+            }
+            // Today's shift takes precedence once it begins, even after an overnight shift.
+            if let shift, shift.start < day.start,
+               let today = workSchedule.shift(on: civilDate(date, in: workSchedule.zone)), date < today.start {
+                nextBoundary = min(nextBoundary, today.start)
+            }
+            let window = try shift.map { try TimeWindow($0.start, $0.end) }
+            return LensProgressWindow(window: window, validDates: date..<nextBoundary)
         case .lunarYear:
             let zone = try zone(lens.zoneID)
-            return try progress(lunarWindow(at: date, in: zone, start: lens.manualLunarStart,
-                                            end: lens.manualLunarEnd), at: date)
+            let bounds = try lunarProgressWindow(at: date, in: zone, start: lens.manualLunarStart, end: lens.manualLunarEnd)
+            return LensProgressWindow(window: bounds.window, validDates: bounds.validDates)
         }
     }
 
     func lunarWindow(at date: Date, in zone: TimeZone, start: CivilDate?, end: CivilDate?) throws -> TimeWindow {
+        try lunarProgressWindow(at: date, in: zone, start: start, end: end).window
+    }
+
+    private func lunarProgressWindow(at date: Date, in zone: TimeZone, start: CivilDate?, end: CivilDate?) throws
+        -> (window: TimeWindow, validDates: Range<Date>?) {
         if let start, let end {
-            return try TimeWindow(startOfDay(start, in: zone), startOfDay(end, in: zone))
+            return (try TimeWindow(startOfDay(start, in: zone), startOfDay(end, in: zone)), nil)
         }
         let automatic = try lunar.boundaries(at: date, zone: zone)
-        return try TimeWindow(start.map { try startOfDay($0, in: zone) } ?? automatic.start,
-                              end.map { try startOfDay($0, in: zone) } ?? automatic.end)
+        let window = try TimeWindow(start.map { try startOfDay($0, in: zone) } ?? automatic.start,
+                                    end.map { try startOfDay($0, in: zone) } ?? automatic.end)
+        return (window, automatic.start..<automatic.end)
     }
 
     private func occurrence(days: Int, time: LocalTime, in zone: TimeZone, from date: Date, upcoming: Bool) throws -> Date {

@@ -189,13 +189,41 @@ final class WorkScheduleTests: XCTestCase {
         let reading = try engine.lensProgress(lens, at: duringLunch, workSchedule: schedule)
         XCTAssertEqual(reading.state, .active)
         XCTAssertEqual(reading.window?.end, phase.countdownEnd)
-        XCTAssertEqual(reading.fraction, shift.fraction(at: lunch))
-        XCTAssertEqual(reading.elapsed, 3 * 3_600)
+        XCTAssertEqual(reading.fraction, 3.5 / 9)
+        XCTAssertEqual(reading.elapsed, 3.5 * 3_600)
         XCTAssertEqual(reading.remaining, shift.end.timeIntervalSince(duringLunch))
+        let widget = try phase.progress(at: duringLunch)
+        XCTAssertEqual(widget.fraction, 3.0 / 8)
+        XCTAssertEqual(widget.elapsed, 3 * 3_600)
         let complete = try engine.lensProgress(lens, at: shift.end, workSchedule: schedule)
         XCTAssertEqual(complete.fraction, 1)
-        XCTAssertEqual(complete.elapsed, 8 * 3_600)
+        XCTAssertEqual(complete.elapsed, 9 * 3_600)
         XCTAssertEqual(complete.remaining, 0)
+    }
+
+    func testCachedWorkLensSwitchesOvernightShiftAndResetsOnDayOff() throws {
+        let settings = WorkScheduleSettings(start: LocalTime(hour: 22, minute: 0), end: LocalTime(hour: 6, minute: 0),
+                                            deductLunch: false)
+        let schedule = WorkSchedule(settings: settings, zone: singapore)
+        let tuesday = try engine.addCivilDays(1, to: monday)
+        let mondayStart = try engine.wallDate(monday, settings.start, in: singapore)
+        let tuesdayStart = try engine.wallDate(tuesday, settings.start, in: singapore)
+        let lens = try XCTUnwrap(Lens.defaults(zoneID: "UTC", now: mondayStart, inactiveWork: .show)
+            .first { $0.kind == .work })
+        var cache: LensProgressWindow?
+        func sample(_ date: Date) throws -> TimeProgress {
+            try engine.lensProgress(lens, at: date, workSchedule: schedule, cachedWindow: &cache)
+        }
+
+        XCTAssertEqual(try sample(mondayStart.addingTimeInterval(-1)).state, .beforeStart)
+        XCTAssertEqual(try sample(mondayStart).state, .active)
+        XCTAssertEqual(try sample(mondayStart.addingTimeInterval(4 * 3_600)).fraction, 0.5)
+        XCTAssertEqual(try sample(tuesdayStart.addingTimeInterval(-1)).state, .complete)
+        let next = try sample(tuesdayStart)
+        XCTAssertEqual(next.window?.start, tuesdayStart)
+        XCTAssertEqual(next.fraction, 0)
+        let sunday = try engine.addCivilDays(6, to: monday)
+        XCTAssertEqual(try sample(engine.startOfDay(sunday, in: singapore)), .inactive)
     }
 
     func testMergeLegacyWorkLensPreservesCustomizedWidgetSchedule() throws {

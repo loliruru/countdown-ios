@@ -40,8 +40,8 @@ struct LensScreen: View {
                 if active && presentation == nil {
                     let seconds = floor(model.services.engine.now.timeIntervalSinceReferenceDate)
                     let start = Date(timeIntervalSinceReferenceDate: seconds)
-                    TimelineView(.periodic(from: start, by: 1)) { _ in
-                        cards(at: model.services.engine.now)
+                    TimelineView(.periodic(from: start, by: 1)) { context in
+                        cards(at: context.date)
                     }
                     .id(revision)
                 } else {
@@ -233,7 +233,7 @@ private struct LensPercentage: View {
         ZStack(alignment: alignment) {
             Text(widthSample).hidden().accessibilityHidden(true)
             Text(label)
-                .contentTransition(reduceMotion ? .identity : .opacity)
+                .contentTransition(reduceMotion ? .identity : .numericText(value: fraction * 100))
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: label)
         }
         .monospacedDigit()
@@ -272,14 +272,14 @@ private struct LensSummary: View {
         let status: String = switch progress.state {
         case .inactive: "今日不工作"
         case .beforeStart: "尚未开始"
-        case .active: "\(isWork ? "已工作" : "已过") \(TimeText.duration(progress.elapsed))"
+        case .active: "\(isWork ? "班次已过" : "已过") \(TimeText.duration(progress.elapsed))"
         case .complete: "已完成"
         }
         let duration: String? = switch progress.state {
         case .inactive: nil
         case .beforeStart: "\(isWork ? "班次时长" : "剩余") \(TimeText.duration(progress.remaining))"
         case .active: "\(isWork ? "距下班" : "剩余") \(TimeText.duration(progress.remaining))"
-        case .complete: "\(isWork ? "已工作" : "已过") \(TimeText.duration(progress.elapsed))"
+        case .complete: "\(isWork ? "班次时长" : "已过") \(TimeText.duration(progress.elapsed))"
         }
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {

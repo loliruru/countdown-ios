@@ -1,11 +1,13 @@
 import Foundation
 
 enum TimeText {
+    private static let gregorian = Calendar(identifier: .gregorian)
+
     static func date(_ date: Date, zoneID: String, seconds: Bool = false) -> String {
         let zone = TimeZone(identifier: zoneID) ?? .current
         return date.formatted(Date.FormatStyle(
             date: .abbreviated, time: seconds ? .standard : .shortened,
-            locale: .autoupdatingCurrent, calendar: Calendar(identifier: .gregorian), timeZone: zone
+            locale: .autoupdatingCurrent, calendar: gregorian, timeZone: zone
         ))
     }
 
@@ -57,10 +59,10 @@ enum TimeText {
     static func lensPercentage(_ value: Double, kind: LensKind, locale: Locale) -> String {
         let digits: Int
         switch kind {
-        case .day, .week: digits = 2
-        case .month: digits = 3
-        case .year, .lunarYear: digits = 4
-        case .work: return WorkShift.percentage(value, locale: locale)
+        case .day: digits = 3
+        case .week, .month: digits = 4
+        case .year, .lunarYear: digits = 5
+        case .work: digits = 2
         case .custom: return percentage(value)
         }
         let fraction = min(1, max(0, value))

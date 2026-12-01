@@ -155,6 +155,33 @@ final class TimeEngineTests: XCTestCase {
                        date("2027-01-01T00:00:00Z"))
     }
 
+    func testCachedGregorianLensWindowsRollOverAtActualBoundaries() throws {
+        let samples: [(kind: LensKind, zone: TimeZone, boundary: String, duration: TimeInterval)] = [
+            (.day, newYork, "2026-03-09T04:00:00Z", 23 * 3_600),
+            (.week, newYork, "2026-03-09T04:00:00Z", 7 * 86_400 - 3_600),
+            (.month, utc, "2026-03-01T00:00:00Z", 28 * 86_400),
+            (.month, utc, "2024-03-01T00:00:00Z", 29 * 86_400),
+            (.month, utc, "2026-05-01T00:00:00Z", 30 * 86_400),
+            (.month, utc, "2027-01-01T00:00:00Z", 31 * 86_400),
+            (.year, utc, "2025-01-01T00:00:00Z", 366 * 86_400),
+            (.year, utc, "2027-01-01T00:00:00Z", 365 * 86_400),
+        ]
+        for sample in samples {
+            let end = date(sample.boundary)
+            let before = end.addingTimeInterval(-1)
+            let lens = Lens(kind: sample.kind, title: "", zoneID: sample.zone.identifier, createdAt: before, updatedAt: before)
+            var cache: LensProgressWindow?
+            let last = try engine.lensProgress(lens, at: before, workSchedule: nil, cachedWindow: &cache)
+            XCTAssertEqual(last.window?.start, end.addingTimeInterval(-sample.duration))
+            XCTAssertEqual(last.window?.end, end)
+            XCTAssertEqual(last.fraction, (sample.duration - 1) / sample.duration)
+            let first = try engine.lensProgress(lens, at: end, workSchedule: nil, cachedWindow: &cache)
+            XCTAssertEqual(first.window?.start, end)
+            XCTAssertEqual(first.fraction, 0)
+            XCTAssertEqual(try engine.lensProgress(lens, at: before, workSchedule: nil, cachedWindow: &cache), last)
+        }
+    }
+
     func testProgressClampsAndReportsElapsedRemaining() throws {
         let start = date("2026-02-01T00:00:00Z")
         let end = date("2026-03-01T00:00:00Z")
@@ -236,6 +263,29 @@ final class TimeEngineTests: XCTestCase {
         XCTAssertEqual(manual.end, date("2026-02-18T00:00:00Z"))
         XCTAssertEqual(try engine.lunarWindow(at: now, in: utc, start: manualStart, end: nil).end, provider.window.end)
         XCTAssertThrowsError(try engine.lunarWindow(at: now, in: utc, start: manualEnd, end: nil))
+    }
+
+    func testCachedLunarLensRefreshesAutomaticBoundaryWithManualEnd() throws {
+        let boundary = date("2026-02-16T16:00:00Z")
+        let before = boundary.addingTimeInterval(-1)
+        var lens = Lens(kind: .lunarYear, title: "", zoneID: shanghai.identifier, createdAt: before, updatedAt: before)
+        var cache: LensProgressWindow?
+        let leap = try engine.lensProgress(lens, at: before, workSchedule: nil, cachedWindow: &cache)
+        XCTAssertEqual(leap.window?.start, date("2025-01-28T16:00:00Z"))
+        XCTAssertEqual(leap.window?.end, boundary)
+        XCTAssertEqual(leap.fraction, (384 * 86_400 - 1) / (384 * 86_400))
+        let next = try engine.lensProgress(lens, at: boundary, workSchedule: nil, cachedWindow: &cache)
+        XCTAssertEqual(next.window?.start, boundary)
+        XCTAssertEqual(next.fraction, 0)
+
+        lens.manualLunarEnd = CivilDate(year: 2027, month: 2, day: 7)
+        cache = nil
+        let partial = try engine.lensProgress(lens, at: before, workSchedule: nil, cachedWindow: &cache)
+        XCTAssertEqual(partial.window?.end, date("2027-02-06T16:00:00Z"))
+        let rolled = try engine.lensProgress(lens, at: boundary, workSchedule: nil, cachedWindow: &cache)
+        XCTAssertEqual(rolled.window?.start, boundary)
+        XCTAssertEqual(rolled.window?.end, partial.window?.end)
+        XCTAssertEqual(rolled.fraction, 0)
     }
 
     func testDifferenceDirectionAndTotalHours() throws {

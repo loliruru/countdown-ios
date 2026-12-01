@@ -157,6 +157,14 @@ final class CountdownUITests: XCTestCase {
         after.name = "Lens after 10 percent"
         after.lifetime = .keepAlways
         add(after)
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(percentage.waitForExistence(timeout: 5))
+        let resumedLabel = percentage.label
+        let resumed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", resumedLabel),
+                                               object: percentage)
+        XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 5), .completed, resumedLabel)
     }
 
     private func assertStableFrame(_ frame: CGRect, comparedWith previous: CGRect,

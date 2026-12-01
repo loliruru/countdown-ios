@@ -50,7 +50,7 @@ struct WorkCountdownSettingsScreen: View {
                 timePicker("午休结束", selection: $draft.lunchEnd)
                     .disabled(!draft.deductLunch)
             } footer: {
-                Text("午休期间，工作进度暂停，距离下班的倒计时继续。")
+                Text("小组件和实时活动的工作进度在午休期间暂停，下班倒计时继续。时间透镜按整个班次显示进度。")
             }
             specialDays
             Section {

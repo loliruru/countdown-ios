@@ -53,7 +53,8 @@ final class RepositoryTests: XCTestCase {
         let lens = try XCTUnwrap(Lens.defaults(zoneID: zoneID, now: now, inactiveWork: .show).first { $0.kind == .work })
         let lensProgress = try engine.lensProgress(lens, at: now, workSchedule: WorkSchedule(settings: app.load(), zone: zone))
         XCTAssertEqual(lensProgress.window?.end, countdownEnd)
-        XCTAssertEqual(lensProgress.fraction, try schedule.phase(at: now).progress(at: now).fraction)
+        XCTAssertEqual(lensProgress.fraction, 5.0 / 7.5)
+        XCTAssertEqual(try schedule.phase(at: now).progress(at: now).fraction, 4.0 / 6.5)
         guard case .afterWork = schedule.phase(at: countdownEnd) else { return XCTFail("Shift must finish at 16:30") }
 
         updated.widgetEnabled = false

@@ -7,12 +7,12 @@ final class LensPresentationTests: XCTestCase {
 
     func testBuiltInLensPercentagesRoundHalfUpAndClamp() {
         let samples: [(kind: LensKind, halfway: Double, rounded: String, zero: String, full: String)] = [
-            (.day, 0.12345, "12.35%", "0.00%", "100.00%"),
-            (.week, 0.12345, "12.35%", "0.00%", "100.00%"),
-            (.month, 0.123445, "12.345%", "0.000%", "100.000%"),
-            (.year, 0.1234445, "12.3445%", "0.0000%", "100.0000%"),
+            (.day, 0.123445, "12.345%", "0.000%", "100.000%"),
+            (.week, 0.1234445, "12.3445%", "0.0000%", "100.0000%"),
+            (.month, 0.1234445, "12.3445%", "0.0000%", "100.0000%"),
+            (.year, 0.12344445, "12.34445%", "0.00000%", "100.00000%"),
             (.work, 0.12345, "12.35%", "0.00%", "100.00%"),
-            (.lunarYear, 0.1234445, "12.3445%", "0.0000%", "100.0000%"),
+            (.lunarYear, 0.12344445, "12.34445%", "0.00000%", "100.00000%"),
         ]
 
         for sample in samples {
@@ -28,45 +28,32 @@ final class LensPresentationTests: XCTestCase {
         let reference = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-01T11:30:00+08:00"))
         let lenses = Lens.defaults(zoneID: "Asia/Shanghai", now: reference, inactiveWork: .show)
         let workSchedule = WorkSchedule(settings: WorkScheduleSettings(), zone: try engine.zone("Asia/Shanghai"))
-        let samples: [(kind: LensKind, step: TimeInterval, first: String, second: String)] = [
-            (.day, 8.64, "0.01%", "0.02%"),
-            (.week, 60.48, "0.01%", "0.02%"),
-            (.month, 26.784, "0.001%", "0.002%"),
-            (.year, 31.536, "0.0001%", "0.0002%"),
-            (.work, 2.88, "0.01%", "0.02%"),
-            (.lunarYear, 30.5856, "0.0001%", "0.0002%"),
+        let samples: [(kind: LensKind, step: TimeInterval, digits: Int)] = [
+            (.day, 0.864, 3),
+            (.week, 0.6048, 4),
+            (.month, 2.6784, 4),
+            (.year, 3.1536, 5),
+            (.work, 3.24, 2),
+            (.lunarYear, 3.05856, 5),
         ]
 
         for sample in samples {
             let lens = try XCTUnwrap(lenses.first { $0.kind == sample.kind })
             let window = try XCTUnwrap(engine.lensProgress(lens, at: reference, workSchedule: workSchedule).window)
-            let span = sample.kind == .work
-                ? try XCTUnwrap(workSchedule.shift(on: engine.civilDate(reference, in: workSchedule.zone))).workingDuration
-                : window.end.timeIntervalSince(window.start)
-            var previousFraction = 0.0
-            var previousLabel = label(previousFraction, sample.kind)
-            var changeSeconds: [Int] = []
-            var changedLabels: [String] = []
+            let span = window.end.timeIntervalSince(window.start)
+            XCTAssertEqual(span / pow(10, Double(sample.digits + 2)), sample.step, accuracy: 1e-10, lens.title)
 
-            let expectedFirst = Int(ceil(sample.step / 2))
-            let expectedSecond = Int(ceil(sample.step * 1.5))
-            for second in 1...expectedSecond {
-                let progress = try engine.lensProgress(lens, at: window.start.addingTimeInterval(Double(second)),
-                                                       workSchedule: workSchedule)
-                XCTAssertEqual(progress.fraction, Double(second) / span, accuracy: 1e-15, lens.title)
-                XCTAssertGreaterThan(progress.fraction, previousFraction, lens.title)
-                previousFraction = progress.fraction
-
-                let formatted = label(progress.fraction, sample.kind)
-                if formatted != previousLabel {
-                    changeSeconds.append(second)
-                    changedLabels.append(formatted)
-                    previousLabel = formatted
-                }
+            var cache: LensProgressWindow?
+            for seconds in 0...12 {
+                let elapsed = Double(seconds)
+                let progress = try engine.lensProgress(lens, at: window.start.addingTimeInterval(elapsed),
+                                                       workSchedule: workSchedule, cachedWindow: &cache)
+                XCTAssertEqual(progress.fraction, elapsed / span, accuracy: 1e-15, lens.title)
+                let units = Int((elapsed / sample.step).rounded())
+                let digits = String(units)
+                let decimals = String(repeating: "0", count: sample.digits - digits.count) + digits
+                XCTAssertEqual(label(progress.fraction, sample.kind), "0.\(decimals)%", "\(lens.title) at \(seconds)s")
             }
-
-            XCTAssertEqual(changeSeconds, [expectedFirst, expectedSecond], lens.title)
-            XCTAssertEqual(changedLabels, [sample.first, sample.second], lens.title)
         }
     }
 

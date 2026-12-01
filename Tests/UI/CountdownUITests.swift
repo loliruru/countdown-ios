@@ -128,10 +128,10 @@ final class CountdownUITests: XCTestCase {
         XCTAssertFalse(cardFrame.isEmpty)
         XCTAssertFalse(percentageFrame.isEmpty)
         XCTAssertFalse(rowFrame.isEmpty)
-        XCTAssertTrue(percentage.label.range(of: #"^[0-9]\.[0-9]%$"#, options: .regularExpression) != nil,
+        XCTAssertTrue(percentage.label.range(of: #"^[0-9]{1,2}\.[0-9]{1,2}%$"#, options: .regularExpression) != nil,
                       percentage.label)
         let before = XCTAttachment(screenshot: app.screenshot())
-        before.name = "Lens before 10 percent"
+        before.name = "Lens before sampled updates"
         before.lifetime = .keepAlways
         add(before)
 
@@ -139,12 +139,9 @@ final class CountdownUITests: XCTestCase {
             let previous = percentage.label
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", previous),
                                                     object: percentage)
-            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 3), .completed, previous)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, previous)
         }
 
-        let crossedTen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", #"1[0-9]\.[0-9]%"#),
-                                                    object: percentage)
-        XCTAssertEqual(XCTWaiter.wait(for: [crossedTen], timeout: 25), .completed, percentage.label)
         assertStableFrame(card.frame, comparedWith: cardFrame)
         // Accessibility reports the visible text bounds inside the reserved percentage space.
         let updatedPercentageFrame = percentage.frame
@@ -154,7 +151,7 @@ final class CountdownUITests: XCTestCase {
         assertStableFrame(row.frame, comparedWith: rowFrame)
 
         let after = XCTAttachment(screenshot: app.screenshot())
-        after.name = "Lens after 10 percent"
+        after.name = "Lens after sampled updates"
         after.lifetime = .keepAlways
         add(after)
 

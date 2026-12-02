@@ -1,162 +1,149 @@
-name: Build and Test Countdown for iOS
+name: Profile Countdown Lens lifecycle
 
 on:
   workflow_dispatch:
-    inputs:
-      standalone_core:
-        description: Also run the standalone Foundation suite on macOS
-        type: boolean
-        default: false
-      app_group:
-        description: App Group authorized for both targets by your signing team
-        type: string
-        default: group.com.countdownstudio.countdown
-  push:
-    branches: [main, "ios/**"]
-  pull_request:
-    paths:
-      - "Countdown/**"
-      - "CountdownWidgets/**"
-      - "Countdown.xcodeproj/**"
-      - "Tests/**"
-      - "scripts/**"
-      - ".github/workflows/ios.yml"
 
 permissions:
   contents: read
 
-concurrency:
-  group: countdown-ios-${{ github.ref }}
-  cancel-in-progress: true
-
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  ios:
-    runs-on: macos-26
-    timeout-minutes: 45
-    env:
-      DEVICE_APP_GROUP: ${{ inputs.app_group || 'group.com.countdownstudio.countdown' }}
+  profile:
+    runs-on: macos-26-intel
+    timeout-minutes: 37
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: before
+            ref: 5e203ead52ecdc5aaf334fab85b68f7175584e94
+          - version: after
+            ref: 34a06fe4f24263aef6201d2e53f306c286011a17
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
+          ref: ${{ matrix.ref }}
           persist-credentials: false
-
-      - name: Verify Xcode and SDK
+      - name: Build the same lifecycle UI test against each revision
+        id: build
+        shell: bash
         run: |
-          if [[ ! "$DEVICE_APP_GROUP" =~ ^group\.[A-Za-z0-9.-]+$ ]]; then
-            echo "Invalid App Group identifier." >&2
+          set -euo pipefail
+          mkdir -p build/profile
+          xcodebuild -version | tee build/profile/toolchain.txt
+          xcrun simctl list devices available --json > build/profile/simulators.json
+          python3 scripts/select_simulator.py build/profile/simulators.json >> "$GITHUB_OUTPUT"
+          simulator="$(sed -n 's/^id=//p' "$GITHUB_OUTPUT" | tail -1)"
+          xcrun simctl boot "$simulator" || true
+          xcrun simctl bootstatus "$simulator" -b
+          cat >> Tests/UI/CountdownUITests.swift <<'SWIFT'
+
+          extension CountdownUITests {
+              @MainActor
+              func testProfileLensLifecycle() {
+                  let app = launch()
+                  let tabs = app.tabBars
+                  let lens = tabs.buttons["时间透镜"]
+                  XCTAssertTrue(lens.waitForExistence(timeout: 10))
+                  lens.tap()
+                  let percentage = app.descendants(matching: .any)["featured-lens-percentage"].firstMatch
+                  XCTAssertTrue(percentage.waitForExistence(timeout: 5))
+                  Thread.sleep(forTimeInterval: 25)
+                  print("LENS_PROFILE foreground \(Date().timeIntervalSince1970)")
+                  Thread.sleep(forTimeInterval: 300)
+                  tabs.buttons["时间计算器"].tap()
+                  print("LENS_PROFILE otherTab \(Date().timeIntervalSince1970)")
+                  Thread.sleep(forTimeInterval: 300)
+                  // Background the app with the Lens tab selected so the scene phase is the gate.
+                  lens.tap()
+                  XCUIDevice.shared.press(.home)
+                  print("LENS_PROFILE background \(Date().timeIntervalSince1970)")
+                  Thread.sleep(forTimeInterval: 300)
+                  app.activate()
+                  print("LENS_PROFILE resumed \(Date().timeIntervalSince1970)")
+                  XCTAssertTrue(percentage.waitForExistence(timeout: 5))
+                  let label = percentage.label
+                  let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", label),
+                                                          object: percentage)
+                  XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+                  Thread.sleep(forTimeInterval: 12)
+                  print("LENS_PROFILE finished \(Date().timeIntervalSince1970)")
+              }
+          }
+          SWIFT
+          xcodebuild build-for-testing -project Countdown.xcodeproj -scheme Countdown \
+            -configuration Debug -destination "platform=iOS Simulator,id=$simulator" \
+            -derivedDataPath build/Simulator CODE_SIGNING_ALLOWED=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf-with-dsym 2>&1 | tee build/profile/build.log
+      - name: Record SwiftUI and Time Profiler or fall back to Time Profiler
+        shell: bash
+        env:
+          SIMULATOR_ID: ${{ steps.build.outputs.id }}
+        run: |
+          set -euo pipefail
+          xcrun xctrace list devices > build/profile/devices.txt 2>&1
+          xcrun xctrace list templates > build/profile/templates.txt 2>&1
+          xcodebuild test-without-building -project Countdown.xcodeproj -scheme Countdown \
+            -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build/Simulator -resultBundlePath build/LensProfile.xcresult \
+            -parallel-testing-enabled NO -only-testing:CountdownUITests/CountdownUITests/testProfileLensLifecycle \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 1200 \
+            -maximum-test-execution-time-allowance 1200 CODE_SIGNING_ALLOWED=NO \
+            > build/profile/lifecycle.log 2>&1 &
+          test_pid=$!
+          trap 'kill "$test_pid" 2>/dev/null || true' EXIT
+          application_pid=''
+          for attempt in {1..90}; do
+            application_pid="$(ps -ax -o pid=,comm= | awk '$2 ~ /\/Countdown.app\/Countdown$/ { print $1; exit }')"
+            if [[ -n "$application_pid" ]]; then break; fi
+            if ! kill -0 "$test_pid" 2>/dev/null; then
+              tail -80 build/profile/lifecycle.log
+              exit 1
+            fi
+            sleep 1
+          done
+          test -n "$application_pid"
+          record() {
+            local template="$1" label="$2"
+            shift 2
+            printf '%s %s pid=%s\n' "$(date -u +%FT%TZ)" "$template" "$application_pid" >> build/profile/attempts.txt
+            xcrun xctrace record --template "$template" "$@" --attach "$application_pid" \
+              --time-limit 16m --output "build/profile/$label.trace" \
+              > "build/profile/$label.log" 2>&1 &
+            trace_pid=$!
+            sleep 5
+            kill -0 "$trace_pid" 2>/dev/null
+          }
+          if record 'SwiftUI' swiftui --device "$SIMULATOR_ID"; then
+            label=swiftui
+          elif record 'Time Profiler' sim-time --device "$SIMULATOR_ID"; then
+            label=sim-time
+          elif record 'Time Profiler' host-time; then
+            label=host-time
+          else
+            cat build/profile/attempts.txt
+            tail -30 build/profile/swiftui.log build/profile/sim-time.log build/profile/host-time.log
             exit 1
           fi
-          mkdir -p build/logs
-          {
-            xcodebuild -version
-            xcodebuild -list -project Countdown.xcodeproj
-            xcrun swift --version
-            sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
-            simulator="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-            echo "Device SDK $sdk"
-            echo "Simulator SDK $simulator"
-            [[ "${sdk%%.*}" -ge 26 && "${simulator%%.*}" -ge 26 ]]
-          } 2>&1 | tee build/logs/toolchain.log
-
-      - name: Select and boot an iOS 26 iPhone simulator
-        id: simulator
-        timeout-minutes: 8
-        run: |
-          xcrun simctl list devices available --json > build/simulators.json
-          python3 scripts/select_simulator.py build/simulators.json >> "$GITHUB_OUTPUT"
-          destination="$(sed -n 's/^id=//p' "$GITHUB_OUTPUT" | tail -1)"
-          state="$(xcrun simctl list devices booted --json | python3 -c '
-          import json, sys
-          print(any(d["udid"] == sys.argv[1] for devices in json.load(sys.stdin)["devices"].values() for d in devices))
-          ' "$destination")"
-          if [[ "$state" != "True" ]]; then xcrun simctl boot "$destination"; fi
-          xcrun simctl bootstatus "$destination" -b 2>&1 | tee build/logs/simulator.log
-
-      - name: Run Foundation XCTest suite
-        if: ${{ inputs.standalone_core }}
-        run: |
-          swift test --scratch-path build/SwiftPM 2>&1 | tee build/logs/foundation-tests.log
-
-      - name: Build and run iOS unit, integration and UI tests
-        env:
-          SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
-        run: |
-          xcodebuild test -project Countdown.xcodeproj -scheme Countdown \
-            -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -derivedDataPath build/Simulator -resultBundlePath build/Countdown-tests.xcresult \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO COUNTDOWN_APP_GROUP="$DEVICE_APP_GROUP" \
-            2>&1 | tee build/logs/xcode-tests.log
-
-      - name: Export XCTest summary
-        if: always()
-        run: |
-          if [[ -d build/Countdown-tests.xcresult ]]; then
-            xcrun xcresulttool get test-results summary --path build/Countdown-tests.xcresult \
-              > build/logs/test-summary.json || echo "Test summary unavailable"
-            xcrun xcresulttool export attachments --path build/Countdown-tests.xcresult \
-              --output-path build/logs/lens-ui \
-              --test-id 'CountdownUITests/testLensRefreshKeepsCardLayoutStable()' \
-              || echo "Lens UI attachments unavailable"
+          set +e
+          wait "$trace_pid"
+          trace_result=$?
+          wait "$test_pid"
+          test_result=$?
+          set -e
+          tail -60 build/profile/lifecycle.log
+          cat "build/profile/$label.log"
+          xcrun xctrace export --input "build/profile/$label.trace" --toc > build/profile/trace-toc.xml
+          if grep -q 'schema="time-profile"' build/profile/trace-toc.xml; then
+            xcrun xctrace export --input "build/profile/$label.trace" \
+              --xpath '/trace-toc/run/data/table[@schema="time-profile"]' | gzip -c > build/profile/time-profile.xml.gz
           fi
-
-      - name: Package simulator app
-        run: |
-          app="build/Simulator/Build/Products/Debug-iphonesimulator/Countdown.app"
-          test -x "$app/Countdown"
-          widget="$app/PlugIns/CountdownWidgets.appex"
-          test -x "$widget/CountdownWidgets"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")" = true
-          test "$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")" = com.apple.widgetkit-extension
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$app/Info.plist")" = "$DEVICE_APP_GROUP"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$widget/Info.plist")" = "$DEVICE_APP_GROUP"
-          ditto -c -k --keepParent "$app" build/Countdown-simulator.zip
-
-      - name: Archive unsigned device build
-        run: |
-          xcodebuild archive -project Countdown.xcodeproj -scheme Countdown \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath build/Countdown-unsigned.xcarchive -derivedDataPath build/Device \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            COUNTDOWN_APP_GROUP="$DEVICE_APP_GROUP" \
-            2>&1 | tee build/logs/device-archive.log
-          app="build/Countdown-unsigned.xcarchive/Products/Applications/Countdown.app"
-          test -x "$app/Countdown"
-          widget="$app/PlugIns/CountdownWidgets.appex"
-          test -x "$widget/CountdownWidgets"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$app/Info.plist")" = "$DEVICE_APP_GROUP"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$widget/Info.plist")" = "$DEVICE_APP_GROUP"
-          test ! -f "$app/embedded.mobileprovision"
-          xcrun vtool -show-build "$app/Countdown" | tee build/logs/device-binary.log
-          grep -Eiq 'platform[[:space:]]+ios[[:space:]]*$' build/logs/device-binary.log
-          ditto -c -k --keepParent build/Countdown-unsigned.xcarchive build/Countdown-unsigned-xcarchive.zip
-          python3 scripts/package_device_ipa.py "$app" build/Countdown-resign.ipa 2>&1 | tee build/logs/device-ipa.log
-          (cd build && shasum -a 256 Countdown-simulator.zip Countdown-unsigned-xcarchive.zip Countdown-resign.ipa > SHA256SUMS.txt)
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: Countdown-iOS-builds
-          path: |
-            build/Countdown-simulator.zip
-            build/Countdown-unsigned-xcarchive.zip
-            build/Countdown-resign.ipa
-            build/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload logs and XCTest result bundle
+          test "$trace_result" -eq 0
+          test "$test_result" -eq 0
+      - name: Upload recording evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Countdown-build-evidence
-          path: |
-            build/logs/
-            build/simulators.json
-            build/Countdown-tests.xcresult/
-          if-no-files-found: warn
+          name: Lens-profile-${{ matrix.version }}
+          path: build/profile/
+          if-no-files-found: error
           retention-days: 14

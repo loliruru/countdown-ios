@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import Synchronization
 import XCTest
 @testable import Countdown
 
@@ -61,6 +63,43 @@ final class LensPresentationTests: XCTestCase {
         for fraction in [0.0, 0.00234, 0.12345, 0.9999, 1.0] {
             XCTAssertEqual(label(fraction, .custom), TimeText.percentage(fraction))
         }
+    }
+
+    @MainActor
+    func testLiveReadingPublishesFractionBeforeTheSummaryMinuteChanges() throws {
+        let reference = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let end = reference.addingTimeInterval(600)
+        let lens = Lens(kind: .custom, title: "Live Lens", start: reference, end: end,
+                        zoneID: "UTC", createdAt: reference, updatedAt: reference)
+        let reading = LensReading(lens: lens, zoneID: lens.zoneID)
+        let engine = TimeEngine()
+        let schedule = WorkSchedule(settings: WorkScheduleSettings(), zone: TimeEngine.utc)
+
+        reading.update(at: reference.addingTimeInterval(20), engine: engine, workSchedule: schedule)
+        let summaryChanged = Mutex(false)
+        withObservationTracking {
+            _ = reading.summary
+        } onChange: {
+            summaryChanged.withLock { $0 = true }
+        }
+
+        reading.update(at: reference.addingTimeInterval(21), engine: engine, workSchedule: schedule)
+        XCTAssertEqual(try XCTUnwrap(reading.fraction), 21.0 / 600, accuracy: 1e-15)
+        XCTAssertFalse(summaryChanged.withLock { $0 })
+        XCTAssertEqual(reading.summary?.elapsed.text, "不足1分钟")
+        reading.update(at: reference.addingTimeInterval(60), engine: engine, workSchedule: schedule)
+        XCTAssertTrue(summaryChanged.withLock { $0 })
+        XCTAssertEqual(reading.summary?.elapsed.text, "1分钟")
+        XCTAssertEqual(reading.summary?.remaining.text, "9分钟")
+        XCTAssertEqual(reading.window, try TimeWindow(reference, end))
+    }
+
+    func testDurationRetainsZeroAndTheExistingTwoLargestUnits() {
+        XCTAssertEqual(TimeText.Duration(0.99).text, "0分钟")
+        XCTAssertEqual(TimeText.Duration(59.99).text, "不足1分钟")
+        XCTAssertEqual(TimeText.Duration(86_460).text, "1天 1分钟")
+        XCTAssertEqual(TimeText.Duration(90_060).text, "1天 1小时")
+        XCTAssertEqual(TimeText.Duration(90_060), TimeText.Duration(90_120))
     }
 
     private func label(_ fraction: Double, _ kind: LensKind) -> String {

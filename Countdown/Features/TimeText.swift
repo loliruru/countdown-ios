@@ -3,6 +3,45 @@ import Foundation
 enum TimeText {
     private static let gregorian = Calendar(identifier: .gregorian)
 
+    enum Duration: Equatable {
+        case zero, underMinute, minutes(Int)
+
+        init(_ value: TimeInterval) {
+            let seconds = Int(max(0, value))
+            switch seconds {
+            case 0: self = .zero
+            case 1..<60: self = .underMinute
+            default:
+                let minutes = seconds / 60
+                // When days and hours are both shown, minutes cannot change the label.
+                self = .minutes(minutes >= 1_440 && minutes % 1_440 >= 60 ? minutes / 60 * 60 : minutes)
+            }
+        }
+
+        var text: String {
+            switch self {
+            case .zero: "0分钟"
+            case .underMinute: "不足1分钟"
+            case .minutes(let minutes):
+                [(minutes / 1_440, "天"), (minutes % 1_440 / 60, "小时"), (minutes % 60, "分钟")]
+                    .filter { $0.0 > 0 }.map { "\($0.0)\($0.1)" }.joined(separator: " ")
+            }
+        }
+    }
+
+    private static let lensPercentStyles: [LensKind: FloatingPointFormatStyle<Double>.Percent] = [
+        .day: lensPercentStyle(digits: 3),
+        .week: lensPercentStyle(digits: 4),
+        .month: lensPercentStyle(digits: 4),
+        .year: lensPercentStyle(digits: 5),
+        .work: lensPercentStyle(digits: 2),
+        .lunarYear: lensPercentStyle(digits: 5),
+    ]
+
+    private static func lensPercentStyle(digits: Int) -> FloatingPointFormatStyle<Double>.Percent {
+        .percent.precision(.fractionLength(digits)).rounded(rule: .toNearestOrAwayFromZero)
+    }
+
     static func date(_ date: Date, zoneID: String, seconds: Bool = false) -> String {
         let zone = TimeZone(identifier: zoneID) ?? .current
         return date.formatted(Date.FormatStyle(
@@ -40,15 +79,6 @@ enum TimeText {
         return label + " · " + clock(time)
     }
 
-    static func duration(_ value: TimeInterval) -> String {
-        let seconds = Int(max(0, value))
-        if seconds == 0 { return "0分钟" }
-        if seconds < 60 { return "不足1分钟" }
-        let parts = [(seconds / 86_400, "天"), (seconds % 86_400 / 3_600, "小时"),
-                     (seconds % 3_600 / 60, "分钟")]
-        return parts.filter { $0.0 > 0 }.prefix(2).map { "\($0.0)\($0.1)" }.joined(separator: " ")
-    }
-
     static func percentage(_ value: Double) -> String {
         let fraction = min(1, max(0, value))
         if fraction == 0 { return "0%" }
@@ -57,17 +87,9 @@ enum TimeText {
     }
 
     static func lensPercentage(_ value: Double, kind: LensKind, locale: Locale) -> String {
-        let digits: Int
-        switch kind {
-        case .day: digits = 3
-        case .week, .month: digits = 4
-        case .year, .lunarYear: digits = 5
-        case .work: digits = 2
-        case .custom: return percentage(value)
-        }
+        guard let style = lensPercentStyles[kind] else { return percentage(value) }
         let fraction = min(1, max(0, value))
-        return fraction.formatted(.percent.locale(locale).precision(.fractionLength(digits))
-            .rounded(rule: .toNearestOrAwayFromZero))
+        return fraction.formatted(style.locale(locale))
     }
 
     static func parts(_ parts: TimeParts, style: DisplayStyle) -> String {

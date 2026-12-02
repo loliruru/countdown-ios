@@ -37,15 +37,12 @@ struct LensScreen: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if active && presentation == nil {
-                    let seconds = floor(model.services.engine.now.timeIntervalSinceReferenceDate)
-                    let start = Date(timeIntervalSinceReferenceDate: seconds)
-                    TimelineView(.periodic(from: start, by: 1)) { context in
-                        cards(at: context.date)
-                    }
-                    .id(revision)
-                } else {
-                    cards(at: model.services.engine.now)
+                cards
+            }
+            .background(alignment: .topLeading) {
+                if active && presentation == nil && model.state.rows.contains(where: \.isVisible) {
+                    LensTimeline(model: model)
+                        .id(revision)
                 }
             }
             .scrollPosition(id: $scrollID, anchor: .top)
@@ -64,6 +61,12 @@ struct LensScreen: View {
             }
         }
         .tint(palette.accent)
+        .onChange(of: workCountdown.settings, initial: true) { _, settings in
+            model.configureReadings(workSettings: settings)
+        }
+        .onChange(of: revision) {
+            model.configureReadings(workSettings: workCountdown.settings)
+        }
         .task { await model.load() }
         .sheet(item: $presentation) { sheet in
             switch sheet {
@@ -86,8 +89,8 @@ struct LensScreen: View {
         }
     }
 
-    private func cards(at now: Date) -> some View {
-        let rows = model.visibleReadings(at: now, workSettings: workCountdown.settings)
+    private var cards: some View {
+        let rows = model.visibleReadings
         let selected = rows.first { $0.id == model.state.selected } ?? rows.first
         return VStack(alignment: .leading, spacing: 22) {
             if let selected {
@@ -121,23 +124,7 @@ struct LensScreen: View {
                     }
                     Spacer(minLength: 0)
                 }
-                if let progress = item.progress {
-                    LensPercentage(fraction: progress.fraction, kind: item.lens.kind, alignment: .leading)
-                        .font(.system(.largeTitle, design: .rounded, weight: .regular))
-                        .accessibilityIdentifier("featured-lens-percentage")
-                    LensBar(value: progress.fraction, tone: .white, height: 7)
-                    LensSummary(progress: progress, isWork: item.lens.kind == .work, color: .white.opacity(0.9))
-                    if let window = progress.window {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("开始 \(TimeText.date(window.start, zoneID: item.zoneID))")
-                            Text("结束 \(TimeText.date(window.end, zoneID: item.zoneID))")
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.82))
-                    }
-                } else {
-                    Label("本周期暂时无法计算", systemImage: "exclamationmark.circle").font(.subheadline)
-                }
+                LensFeaturedProgress(reading: item)
             }
         }
         .accessibilityElement(children: .contain)
@@ -172,21 +159,15 @@ struct LensScreen: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(palette.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if let progress = item.progress {
-                        LensPercentage(fraction: progress.fraction, kind: item.lens.kind, alignment: .trailing)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(palette.accent)
-                    }
+                    LensPercentage(reading: item, alignment: .trailing)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(palette.accent)
                     if selected {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.accent).accessibilityHidden(true)
                     }
                 }
-                if let progress = item.progress {
-                    if progress.state != .inactive { LensBar(value: progress.fraction, tone: palette.accent, height: 4) }
-                    LensSummary(progress: progress, isWork: item.lens.kind == .work, color: .secondary)
-                } else {
-                    Text("本周期暂时无法计算").font(.caption).foregroundStyle(.secondary)
-                }
+                LensBar(reading: item, tone: palette.accent, height: 4, showsInactive: false)
+                LensSummary(reading: item, color: .secondary)
             }
             .padding(13)
             .modifier(SurfaceCard(palette: palette, radius: 18))
@@ -219,69 +200,153 @@ struct LensScreen: View {
     }
 }
 
-private struct LensPercentage: View {
-    let fraction: Double
-    let kind: LensKind
-    let alignment: Alignment
-    @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+private struct LensTimeline: View {
+    let model: LensViewModel
+    @State private var start = Date.now
 
     var body: some View {
-        let label = TimeText.lensPercentage(fraction, kind: kind, locale: locale)
-        // Custom lenses retain the legacy format, which only shows decimals between 0% and 100%.
-        let widthSample = TimeText.lensPercentage(kind == .custom ? 0.9999 : 1, kind: kind, locale: locale)
-        ZStack(alignment: alignment) {
-            Text(widthSample).hidden().accessibilityHidden(true)
-            Text(label)
-                .contentTransition(reduceMotion ? .identity : .numericText(value: fraction * 100))
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: label)
+        TimelineView(.periodic(from: start, by: 1)) { context in
+            Color.clear.onChange(of: context.date, initial: true) { _, date in
+                model.refreshReadings(at: date)
+            }
         }
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label))
-    }
-}
-
-private struct LensBar: View {
-    let value: Double
-    let tone: Color
-    let height: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { proxy in
-            Capsule().fill(tone.opacity(0.21))
-                .overlay(alignment: .leading) {
-                    Capsule().fill(tone).frame(width: proxy.size.width * CGFloat(value))
-                }
-        }
-        .frame(height: height)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: value)
+        .frame(width: 0, height: 0)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
+private struct LensFeaturedProgress: View {
+    let reading: LensReading
+
+    var body: some View {
+        if reading.state != nil {
+            LensPercentage(reading: reading, alignment: .leading)
+                .font(.system(.largeTitle, design: .rounded, weight: .regular))
+                .accessibilityIdentifier("featured-lens-percentage")
+            LensBar(reading: reading, tone: .white, height: 7, showsInactive: true)
+            LensSummary(reading: reading, color: .white.opacity(0.9))
+            LensDates(reading: reading)
+        } else {
+            Label("本周期暂时无法计算", systemImage: "exclamationmark.circle").font(.subheadline)
+        }
+    }
+}
+
+private struct LensDates: View {
+    let reading: LensReading
+
+    var body: some View {
+        if let window = reading.window {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("开始 \(TimeText.date(window.start, zoneID: reading.zoneID))")
+                Text("结束 \(TimeText.date(window.end, zoneID: reading.zoneID))")
+            }
+            .font(.caption)
+            .foregroundStyle(.white.opacity(0.82))
+        }
+    }
+}
+
+private struct LensPercentage: View {
+    let reading: LensReading
+    let alignment: Alignment
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        if let fraction = reading.fraction {
+            let label = reading.percentageLabel(for: fraction, locale: locale)
+            ZStack(alignment: alignment) {
+                LensPercentageWidth(kind: reading.lens.kind, locale: locale).equatable()
+                Text(label)
+            }
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(label))
+        }
+    }
+}
+
+private struct LensPercentageWidth: View, Equatable {
+    let kind: LensKind
+    let locale: Locale
+
+    var body: some View {
+        // Custom lenses retain the legacy format, which only shows decimals between 0% and 100%.
+        Text(TimeText.lensPercentage(kind == .custom ? 0.9999 : 1, kind: kind, locale: locale))
+            .hidden()
+            .accessibilityHidden(true)
+    }
+}
+
+private struct LensBar: View {
+    let reading: LensReading
+    let tone: Color
+    let height: CGFloat
+    let showsInactive: Bool
+
+    var body: some View {
+        if let state = reading.state, showsInactive || state != .inactive {
+            Capsule().fill(tone.opacity(0.21))
+                .overlay { LensBarFill(reading: reading, tone: tone) }
+                .frame(height: height)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct LensBarFill: View {
+    let reading: LensReading
+    let tone: Color
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    var body: some View {
+        LensBarShape(fraction: reading.fraction ?? 0, layoutDirection: layoutDirection).fill(tone)
+    }
+}
+
+private struct LensBarShape: Shape {
+    let fraction: Double
+    let layoutDirection: LayoutDirection
+
+    func path(in rect: CGRect) -> Path {
+        let width = rect.width * CGFloat(fraction)
+        let x = layoutDirection == .leftToRight ? rect.minX : rect.maxX - width
+        return Capsule().path(in: CGRect(x: x, y: rect.minY, width: width, height: rect.height))
+    }
+}
+
 private struct LensSummary: View {
-    let progress: TimeProgress
-    let isWork: Bool
+    let reading: LensReading
     let color: Color
 
     var body: some View {
-        let status: String = switch progress.state {
+        if let summary = reading.summary {
+            labels(summary)
+                .foregroundStyle(color)
+                .font(.caption)
+        } else {
+            Text("本周期暂时无法计算").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func labels(_ summary: LensSummaryContent) -> some View {
+        let isWork = reading.lens.kind == .work
+        let status: String = switch summary.state {
         case .inactive: "今日不工作"
         case .beforeStart: "尚未开始"
-        case .active: "\(isWork ? "班次已过" : "已过") \(TimeText.duration(progress.elapsed))"
+        case .active: "\(isWork ? "班次已过" : "已过") \(summary.elapsed.text)"
         case .complete: "已完成"
         }
-        let duration: String? = switch progress.state {
+        let duration: String? = switch summary.state {
         case .inactive: nil
-        case .beforeStart: "\(isWork ? "班次时长" : "剩余") \(TimeText.duration(progress.remaining))"
-        case .active: "\(isWork ? "距下班" : "剩余") \(TimeText.duration(progress.remaining))"
-        case .complete: "\(isWork ? "班次时长" : "已过") \(TimeText.duration(progress.elapsed))"
+        case .beforeStart: "\(isWork ? "班次时长" : "剩余") \(summary.remaining.text)"
+        case .active: "\(isWork ? "距下班" : "剩余") \(summary.remaining.text)"
+        case .complete: "\(isWork ? "班次时长" : "已过") \(summary.elapsed.text)"
         }
-        ViewThatFits(in: .horizontal) {
+        return ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 Text(status)
                 if let duration {
@@ -295,8 +360,6 @@ private struct LensSummary: View {
                 if let duration { Text(duration) }
             }
         }
-        .foregroundStyle(color)
-        .font(.caption)
     }
 }
 

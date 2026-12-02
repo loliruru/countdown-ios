@@ -191,11 +191,68 @@ final class EventViewModel {
 
 }
 
-struct LensReading: Identifiable {
+struct LensSummaryContent: Equatable {
+    let state: ProgressState
+    let elapsed: TimeText.Duration
+    let remaining: TimeText.Duration
+
+    init(_ progress: TimeProgress) {
+        state = progress.state
+        elapsed = TimeText.Duration(progress.elapsed)
+        remaining = TimeText.Duration(progress.remaining)
+    }
+}
+
+@MainActor @Observable
+final class LensReading: Identifiable {
     let lens: Lens
-    let progress: TimeProgress?
     let zoneID: String
-    var id: UUID { lens.id }
+    nonisolated var id: UUID { lens.id }
+    private(set) var state: ProgressState?
+    private(set) var fraction: Double?
+    private(set) var summary: LensSummaryContent?
+    private(set) var window: TimeWindow?
+
+    @ObservationIgnored private var cachedWindow: LensProgressWindow?
+    @ObservationIgnored private var unavailableDates: Range<Date>?
+    @ObservationIgnored private var percentage: (fraction: Double, locale: Locale, label: String)?
+
+    init(lens: Lens, zoneID: String) {
+        self.lens = lens
+        self.zoneID = zoneID
+    }
+
+    @discardableResult
+    func update(at date: Date, engine: TimeEngine, workSchedule: WorkSchedule) -> Bool {
+        if unavailableDates?.contains(date) == true { return false }
+        let progress = try? engine.lensProgress(lens, at: date, workSchedule: workSchedule, cachedWindow: &cachedWindow)
+        if progress == nil {
+            // An invalid partial lunar override may become valid at the next local date boundary.
+            let zone = TimeZone(identifier: zoneID) ?? TimeEngine.utc
+            if let day = try? engine.period(.day, in: zone, at: date) {
+                unavailableDates = day.start..<day.end
+            } else {
+                unavailableDates = date..<date.addingTimeInterval(86_400)
+            }
+        } else if unavailableDates != nil {
+            unavailableDates = nil
+        }
+
+        let wasInactive = state == .inactive
+        if state != progress?.state { state = progress?.state }
+        if fraction != progress?.fraction { fraction = progress?.fraction }
+        if window != progress?.window { window = progress?.window }
+        let nextSummary = progress.map(LensSummaryContent.init)
+        if summary != nextSummary { summary = nextSummary }
+        return wasInactive != (state == .inactive)
+    }
+
+    func percentageLabel(for fraction: Double, locale: Locale) -> String {
+        if let percentage, percentage.fraction == fraction, percentage.locale == locale { return percentage.label }
+        let label = TimeText.lensPercentage(fraction, kind: lens.kind, locale: locale)
+        percentage = (fraction, locale, label)
+        return label
+    }
 }
 
 @MainActor @Observable
@@ -203,13 +260,14 @@ final class LensViewModel {
     let services: AppServices
     private(set) var state = CollectionState<Lens>() {
         didSet {
-            if state.rows != oldValue.rows { progressWindows.removeAll(keepingCapacity: true) }
+            if state.rows != oldValue.rows { rebuildReadings() }
         }
     }
+    private(set) var visibleReadings: [LensReading] = []
     private(set) var isWriting = false
     var issue: String?
     @ObservationIgnored private var selectionWrite: Task<Void, Never>?
-    @ObservationIgnored private var progressWindows: [UUID: LensProgressWindow] = [:]
+    @ObservationIgnored private var readings: [LensReading] = []
     @ObservationIgnored private var workSchedule: WorkSchedule?
     @ObservationIgnored private var workDeviceZoneID: String?
 
@@ -246,23 +304,40 @@ final class LensViewModel {
         }
     }
 
-    func visibleReadings(at now: Date, workSettings: WorkScheduleSettings) -> [LensReading] {
-        let engine = services.engine
-        let deviceZone = engine.deviceZone
-        if workSchedule?.settings != workSettings || workDeviceZoneID != deviceZone.identifier {
-            workSchedule = WorkSchedule(settings: workSettings, zone: deviceZone)
-            workDeviceZoneID = deviceZone.identifier
-            progressWindows.removeAll(keepingCapacity: true)
+    func configureReadings(workSettings: WorkScheduleSettings) {
+        let deviceZone = services.engine.deviceZone
+        let zoneID = deviceZone.identifier
+        guard workSchedule?.settings != workSettings || workDeviceZoneID != zoneID else { return }
+        workSchedule = WorkSchedule(settings: workSettings, zone: TimeZone(identifier: zoneID) ?? deviceZone)
+        workDeviceZoneID = zoneID
+        rebuildReadings(workChanged: true)
+    }
+
+    func refreshReadings(at date: Date, updateVisibility: Bool = false) {
+        guard let workSchedule else { return }
+        let hideInactiveWork = workSchedule.settings.lensInactiveWork == .hide
+        var visibilityChanged = updateVisibility
+        for reading in readings {
+            let inactiveChanged = reading.update(at: date, engine: services.engine, workSchedule: workSchedule)
+            if inactiveChanged && hideInactiveWork && reading.lens.kind == .work { visibilityChanged = true }
         }
-        let schedule = workSchedule
-        return state.rows.compactMap { lens in
+        if visibilityChanged {
+            let visible = hideInactiveWork ? readings.filter { $0.lens.kind != .work || $0.state != .inactive } : readings
+            if !visibleReadings.elementsEqual(visible, by: { $0 === $1 }) { visibleReadings = visible }
+        }
+    }
+
+    private func rebuildReadings(workChanged: Bool = false) {
+        guard let workSchedule else { return }
+        let existing = Dictionary(uniqueKeysWithValues: readings.map { ($0.id, $0) })
+        readings = state.rows.compactMap { lens in
             guard lens.isVisible else { return nil }
-            let progress = try? engine.lensProgress(lens, at: now, workSchedule: schedule,
-                                                    cachedWindow: &progressWindows[lens.id])
-            if lens.kind == .work, progress?.state == .inactive, workSettings.lensInactiveWork == .hide { return nil }
-            let zoneID = lens.kind == .work ? schedule?.zone.identifier ?? lens.zoneID : lens.zoneID
-            return LensReading(lens: lens, progress: progress, zoneID: zoneID)
+            if let reading = existing[lens.id], reading.lens == lens, !(workChanged && lens.kind == .work) {
+                return reading
+            }
+            return LensReading(lens: lens, zoneID: lens.kind == .work ? workSchedule.zone.identifier : lens.zoneID)
         }
+        refreshReadings(at: services.engine.now, updateVisibility: true)
     }
 
     func save(_ lens: Lens, replacing: Bool) async throws {

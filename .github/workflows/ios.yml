@@ -82,7 +82,6 @@ jobs:
           grep -Eiq 'platform[[:space:]]+ios[[:space:]]*$' build/logs/device-binary.log
           ditto -c -k --keepParent build/Countdown-unsigned.xcarchive build/Countdown-unsigned-xcarchive.zip
           python3 scripts/package_device_ipa.py "$app" build/Countdown-resign.ipa 2>&1 | tee build/logs/device-ipa.log
-          (cd build && shasum -a 256 Countdown-simulator.zip Countdown-unsigned-xcarchive.zip Countdown-resign.ipa > SHA256SUMS.txt)
 
       - name: Select and boot an iOS 26 iPhone simulator
         id: simulator
@@ -136,6 +135,7 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$app/Info.plist")" = "$DEVICE_APP_GROUP"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CountdownAppGroup' "$widget/Info.plist")" = "$DEVICE_APP_GROUP"
           ditto -c -k --keepParent "$app" build/Countdown-simulator.zip
+          (cd build && shasum -a 256 Countdown-simulator.zip Countdown-unsigned-xcarchive.zip Countdown-resign.ipa > SHA256SUMS.txt)
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7

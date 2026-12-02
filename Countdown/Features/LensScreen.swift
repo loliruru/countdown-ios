@@ -300,21 +300,18 @@ private struct LensBar: View {
 private struct LensBarFill: View {
     let reading: LensReading
     let tone: Color
-    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
-        LensBarShape(fraction: reading.fraction ?? 0, layoutDirection: layoutDirection).fill(tone)
+        LensBarShape(fraction: reading.fraction ?? 0).fill(tone)
     }
 }
 
 private struct LensBarShape: Shape {
     let fraction: Double
-    let layoutDirection: LayoutDirection
 
     func path(in rect: CGRect) -> Path {
         let width = rect.width * CGFloat(fraction)
-        let x = layoutDirection == .leftToRight ? rect.minX : rect.maxX - width
-        return Capsule().path(in: CGRect(x: x, y: rect.minY, width: width, height: rect.height))
+        return Capsule().path(in: CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height))
     }
 }
 

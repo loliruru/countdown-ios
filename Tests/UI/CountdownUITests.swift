@@ -63,6 +63,8 @@ final class CountdownUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5), app.debugDescription)
         name.tap()
         name.typeText("Project Window")
+        XCTAssertFalse(app.staticTexts["类型"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["lens-calculation-basis"].firstMatch.exists)
         app.buttons["save-lens"].tap()
         XCTAssertTrue(app.staticTexts["Project Window"].firstMatch.waitForExistence(timeout: 5))
 
@@ -106,6 +108,65 @@ final class CountdownUITests: XCTestCase {
         app.buttons["close-lens-manager"].tap()
         XCTAssertTrue(app.staticTexts["本周"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["本日"].exists)
+    }
+
+    @MainActor
+    func testLensManagerActionsAndEditorLabels() {
+        let app = launch()
+        let tab = app.tabBars.buttons["时间透镜"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        app.buttons["manage-lenses"].tap()
+        XCTAssertTrue(app.navigationBars["管理透镜"].waitForExistence(timeout: 5))
+
+        let monthActions = app.buttons["lens-actions-month"].firstMatch
+        XCTAssertTrue(monthActions.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(monthActions.label, "本月的操作")
+        attachScreenshot("Lens manager actions", in: app)
+
+        let name = app.textFields["lens-name"].firstMatch
+        let basis = app.descendants(matching: .any)["lens-calculation-basis"].firstMatch
+        let workActions = app.buttons["lens-actions-work"].firstMatch
+        XCTAssertTrue(workActions.waitForExistence(timeout: 5), app.debugDescription)
+        if !workActions.isHittable { app.swipeUp() }
+        workActions.tap()
+        app.buttons["编辑"].firstMatch.tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(name.value as? String, "今日工作")
+        XCTAssertFalse(app.staticTexts["类型"].exists)
+        XCTAssertFalse(basis.exists)
+        XCTAssertTrue(app.staticTexts["工作班次在「设置 → 上下班倒计时」修改。"].exists)
+        attachScreenshot("Default work lens editor", in: app)
+        app.buttons["取消"].firstMatch.tap()
+
+        if !monthActions.isHittable { app.swipeDown() }
+        monthActions.tap()
+        app.buttons["编辑"].firstMatch.tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(name.value as? String, "本月")
+        XCTAssertFalse(app.staticTexts["类型"].exists)
+        XCTAssertFalse(basis.exists)
+        attachScreenshot("Default month lens editor", in: app)
+
+        name.tap()
+        name.typeText(" Payroll")
+        XCTAssertTrue(basis.waitForExistence(timeout: 5), app.debugDescription)
+        let renamed = (name.value as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertTrue(renamed.contains("Payroll"))
+        app.buttons["save-lens"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+
+        let renamedActions = app.buttons["lens-actions-month"].firstMatch
+        XCTAssertTrue(renamedActions.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(renamedActions.label, "\(renamed)的操作")
+        renamedActions.tap()
+        app.buttons["编辑"].firstMatch.tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, renamed)
+        XCTAssertTrue(basis.exists)
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "公历月")).firstMatch.exists)
+        attachScreenshot("Renamed month lens editor", in: app)
     }
 
     @MainActor
@@ -162,6 +223,14 @@ final class CountdownUITests: XCTestCase {
         let resumed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", resumedLabel),
                                                object: percentage)
         XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 5), .completed, resumedLabel)
+    }
+
+    @MainActor
+    private func attachScreenshot(_ title: String, in app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = title
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func assertStableFrame(_ frame: CGRect, comparedWith previous: CGRect,

@@ -386,13 +386,18 @@ private struct LensManager: View {
                             .fixedSize()
                             .accessibilityLabel("显示\(lens.title)")
                             .accessibilityIdentifier("lens-visibility-\(lens.kind.rawValue)")
-                            Menu("操作", systemImage: "ellipsis.circle") {
+                            Menu {
                                 Button("编辑", systemImage: "pencil") { editing = LensEditRequest(lens: lens, replacing: true) }
                                 if lens.kind == .custom {
                                     Button("删除", systemImage: "trash", role: .destructive) { deleting = lens }
                                 }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
-                            .frame(width: 44, height: 44)
+                            .accessibilityLabel("\(lens.title)的操作")
+                            .accessibilityIdentifier("lens-actions-\(lens.kind.rawValue)")
                         }
                     }
                 }
@@ -485,12 +490,19 @@ private struct LensEditor: View {
         NavigationStack {
             Form {
                 Section("基本信息") {
-                    TextField("透镜名称", text: $lens.title)
-                        .focused($titleFocused)
-                        .submitLabel(.done)
-                        .onSubmit { titleFocused = false }
-                        .accessibilityIdentifier("lens-name")
-                    LabeledContent("类型", value: TimeText.lensKind(lens.kind))
+                    LabeledContent("名称") {
+                        TextField("透镜名称", text: $lens.title, prompt: Text("输入名称"))
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.trailing)
+                            .focused($titleFocused)
+                            .submitLabel(.done)
+                            .onSubmit { titleFocused = false }
+                            .accessibilityIdentifier("lens-name")
+                    }
+                    if let calculationBasis {
+                        LabeledContent("计算依据", value: calculationBasis)
+                            .accessibilityIdentifier("lens-calculation-basis")
+                    }
                     Toggle("在透镜列表显示", isOn: $lens.isVisible)
                 }
                 switch lens.kind {
@@ -537,6 +549,20 @@ private struct LensEditor: View {
         .onDisappear {
             let ids = photos.ids
             Task { await model.services.discardUnusedPhotos(ids) }
+        }
+    }
+
+    private var calculationBasis: String? {
+        let title = lens.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title != TimeText.lensKind(lens.kind) else { return nil }
+        return switch lens.kind {
+        case .day: "自然日"
+        case .week: "自然周（周一至周日）"
+        case .month: "公历月"
+        case .year: "公历年"
+        case .work: "工作班次"
+        case .lunarYear: "农历年度"
+        case .custom: nil
         }
     }
 

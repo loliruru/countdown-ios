@@ -102,6 +102,10 @@ jobs:
               --output-path build/logs/lens-ui \
               --test-id 'CountdownUITests/testLensRefreshKeepsCardLayoutStable()' \
               || echo "Lens UI attachments unavailable"
+            xcrun xcresulttool export attachments --path build/Countdown-tests.xcresult \
+              --output-path build/logs/lens-manager-ui \
+              --test-id 'CountdownUITests/testLensManagerActionsAndEditorLabels()' \
+              || echo "Lens manager UI attachments unavailable"
           fi
 
       - name: Package simulator app
